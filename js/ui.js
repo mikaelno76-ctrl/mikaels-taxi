@@ -22,6 +22,8 @@
             click('b-radio', () => game.cycleRadio());
             click('b-cam', () => game.cycleCamera());
             click('b-duel', () => game.startDuel());
+            click('b-charge', () => game.startChargeRace());
+            $('t-charge').addEventListener('pointerdown', (e) => { e.preventDefault(); game.startChargeRace(); });
             click('b-menu', () => game.openMenu());
             click('b-accept', () => game.acceptOffer());
             click('b-decline', () => game.declineOffer());
@@ -71,7 +73,7 @@
         loading(text, pct) { $('load-text').textContent = text; $('load-fill').style.width = Math.round(pct * 100) + '%'; },
         ready() { $('loading').classList.add('hidden'); $('start-ready').classList.remove('hidden'); },
         hideStart() { $('start').classList.add('hidden'); $('hud').classList.remove('hidden'); },
-        showTouch(on) { $('touch').classList.toggle('hidden', !on); },
+        showTouch(on) { $('touch').classList.toggle('hidden', !on); document.body.classList.toggle('touch-on', !!on); },
 
         // ---------- Kartbild ----------
         prerender(grid) {
@@ -220,17 +222,34 @@
             $('batt-fill').style.width = b + '%';
             $('batt-fill').style.background = b > 40 ? 'var(--green)' : b > 15 ? '#f5c518' : 'var(--red)';
             $('batt-pct').textContent = Math.round(b) + ' %';
-            $('range').textContent = '≈ ' + U.km(st.rangeM) + ' kvar';
+            $('range').textContent = '≈ ' + U.km(st.rangeM) + ' kvar · laddare ' + U.km(st.chargerDist);
+            $('b-charge').classList.toggle('low', b < 30 && !st.race);
+            $('b-charge').classList.toggle('off', !!st.race);
+            $('t-charge').classList.toggle('low', b < 30 && !st.race);
+            $('t-charge').classList.toggle('off', !!st.race);
             $('radio-name').textContent = MT.Radio.name();
         },
 
         trip(st) {
             const el = $('trip');
-            const T = st.trip, D = st.duel;
-            if (!T && !D) { el.classList.add('hidden'); return; }
+            const T = st.trip, D = st.duel, R = st.race;
+            if (!T && !D && !R) { el.classList.add('hidden'); return; }
             el.classList.remove('hidden');
             el.classList.toggle('dest', !!T && T.phase !== 'pickup' && T.phase !== 'boarding');
-            el.classList.toggle('duel', !!D);
+            el.classList.toggle('duel', !!D || (!!R && !T));
+            if (R && !T && !D) {
+                const kwh = (v) => v.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr/kWh';
+                const done = R.state === 'done';
+                $('trip-phase').textContent = done ? 'Laddracet är klart' : 'Laddracet på 222:an';
+                $('trip-fare').textContent = kwh(st.racePrice);
+                $('trip-title').textContent = done ? 'Du kom ' + ['1:a', '2:a', '3:e', '4:e', '5:e', '6:e', '7:e', '8:e'][R.playerPos - 1] + ' av 8' : 'Placering ' + R.pos + ' av 8';
+                $('trip-sub').textContent = R.state === 'countdown' ? 'Gör dig redo – motorerna surrar…' : done ? 'Stanna vid Supercharger Nacka Forum för racepriset' : 'Mål: Supercharger Nacka Forum';
+                $('trip-dist').textContent = done ? 'Gäller tills du kör iväg' : U.km(Math.max(0, R.total - R.pS));
+                $('trip-eta').textContent = done ? '' : 'Etta får ' + kwh(MT.CFG.chargeRace.prices[0]);
+                $('b-cancel').textContent = 'Lämna kön';
+                $('b-cancel').style.display = done ? 'none' : '';
+                return;
+            }
             if (D) {
                 $('trip-phase').textContent = 'Duell mot ' + D.rival.name;
                 $('trip-fare').textContent = U.kr(D.prize);
@@ -239,6 +258,7 @@
                 $('trip-dist').textContent = U.km(st.routeLen || 0);
                 $('trip-eta').textContent = 'Rival: ' + U.km(Math.max(0, D.total - D.s));
                 $('b-cancel').textContent = 'Ge upp';
+                $('b-cancel').style.display = '';
                 return;
             }
             const pick = T.phase === 'pickup' || T.phase === 'boarding';
@@ -252,6 +272,7 @@
                 $('trip-eta').textContent = left > 0 ? 'Bonus: ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0') : 'Ingen tidsbonus';
             } else $('trip-eta').textContent = '';
             $('b-cancel').textContent = 'Avbryt';
+            $('b-cancel').style.display = '';
         },
 
         toast(text, kind = '', dur = 3.2) {
@@ -307,7 +328,7 @@
             el.classList.remove('hidden');
             $('charge-name').textContent = c.name;
             $('charge-pct').textContent = Math.round(c.batt) + ' %';
-            $('charge-cost').textContent = U.kr(c.cost) + ' · ' + c.price.toLocaleString('sv-SE') + ' kr/%';
+            $('charge-cost').textContent = U.kr(c.cost) + ' · ' + c.price.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr/kWh';
             $('charge-fill').style.width = c.batt + '%';
         },
 

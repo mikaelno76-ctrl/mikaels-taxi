@@ -46,6 +46,7 @@
           <div><b>H</b></div><div>Tuta</div>
           <div><b>Enter / N</b></div><div>Acceptera / avböj resa</div>
           <div><b>R</b></div><div>Utmana rivaltaxi</div>
+          <div><b>L</b></div><div>Snabbladda: laddracet på 222:an</div>
           <div><b>C · M · G · Q</b></div><div>Kamera · karta · garage · radio</div>
         </div>
       </div>
@@ -95,6 +96,7 @@
         <div class="batt"><div class="batt-bar"><div id="batt-fill"></div></div><span id="batt-pct">100 %</span></div>
         <div id="range">≈ 9,5 km kvar</div>
       </div>
+      <button id="b-charge" class="charge-btn" title="Snabbladda – laddracet på 222:an (L)"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Snabbladda</span></button>
       <div id="radio-name">Radio av</div>
     </div>
 
@@ -134,6 +136,7 @@
     <div class="t-actions">
       <button class="t-small" id="t-wings">Falkvingar</button>
       <button class="t-small" id="t-horn">Tuta</button>
+      <button class="t-small t-charge charge-btn" id="t-charge"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Ladda</span></button>
     </div>
     <div class="t-right">
       <button class="t-btn t-boost" id="t-boost" aria-label="Boost"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
@@ -203,5 +206,6 @@
 <script src="js/passengers.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
+<script src="js/chargerace.js"></script>
 </body>
 </html>
