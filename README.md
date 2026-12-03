@@ -20,6 +20,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
 | R | flaggknappen | Utmana en rivaltaxi |
 | L | Snabbladda / Ladda (kontaktikonen) | Laddracet på 222:an |
+| K | Kika på reklamen | Slow motion mot närmaste reklamtavla |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
 | G | skiftnyckeln | Garaget & chefen |
@@ -40,6 +41,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Dag, natt och väder:** ett spelygn är 24 minuter. Det finns snöfall, regn och klart väder, snö på taken och kala vinterträd mellan november och mars.
 - **Ljud:** elmotorns visslande, däckbrus, vind, stadsbrus, måsar vid vattnet, kyrkklockor i Gamla stan, färjans mistlur och tutande bilister.
 - **Radio:** P-Krut Synthwave, Nattkanalen Lo-fi och Schlagerradion Söder, där tonarten höjs var 16:e takt.
+- **Reklam för Mickes egna projekt:** åtta reklamtavlor för Relationspiloten längs gator och kajer. Med "Kika på reklamen" (K) rullar Krutgumman i slow motion medan man läser, och man kan kopiera länken, dela den eller öppna sidan. Ibland åker ett par eller två vänner med (Sara & Jonas, Birgitta & Lars-Erik, Amira & Klara). Då pausar spelet för ett samtal i baksätet där man väljer vad Micke svarar, och samtalet slutar med hur de träffades. Det finns också radioreklam på P-Krut och reklam på sidan av SL-bussarna. Allt är märkt "Annons".
 - **Sparning:** pengar, betyg, uppgraderingar och mätarställning sparas i webbläsaren.
 
 ## Filkarta (för dig och dina AI-kollegor)
@@ -63,6 +65,9 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/ui.js` | Panelerna, minikartan, stora kartan, garaget | gränssnitt |
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
 | `js/chargerace.js` | Laddracet på 222:an: startgrid, rival-AI, placering, racepris | logik |
+| `js/ads.js` | Reklam: annonstexter, tavlornas platser, samtalen i baksätet, radiospots | text + logik |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
 Tips: `passengers.js` är bara text, så där kan man lägga till egna repliker utan att kunna programmera.
+
+**Lägga till en ny annons (t.ex. Projektträdet):** öppna `js/ads.js` och kopiera blocket för Relationspiloten i `MT.ADS.list`. Byt titel, texter, länk och färger. Tavlorna, bussarna och radion turas sedan om mellan annonserna. Nya samtal i baksätet läggs till i `MT.ADS.couples` på samma sätt.

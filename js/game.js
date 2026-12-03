@@ -75,6 +75,7 @@
             this.buildChargers();
             this.buildRivals();
             this.buildChargeRace();
+            this.buildAds();
             this.routeMesh = null;
 
             this.newState();
@@ -372,8 +373,9 @@
             this.time = (this.time || 0) + dt;
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden');
-            if (!frozen) this.update(dt);
+            this.realDt = dt;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo;
+            if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
         },
@@ -423,6 +425,7 @@
             this.missions(dt, st);
             this.duelUpdate(dt, st);
             this.raceUpdate(dt, st);
+            this.adsUpdate(dt);
             this.charging(dt, st);
             this.camUpdate(dt);
             this.placeCar();
@@ -653,6 +656,7 @@
             const P = this.S.P, cam = this.camera;
             if (!this.camPos) this.snapCamera();
             this.lastDt = dt;
+            if (this.peekCam && this.peekCam()) return;
             if (this.debugCam) {
                 const d = this.debugCam;
                 cam.position.set(d.x, d.y, d.z); cam.lookAt(d.lx, d.ly, d.lz);
@@ -895,9 +899,11 @@
                 if (T.t > 3.3) {
                     T.phase = 'riding'; T.elapsed = 0;
                     this.setRoute(T.dest.px, T.dest.py, '#3ea6ff');
-                    const q = MT.PASSENGERS.quoteFor(T.dest, T.pickup, this.isNight(), this.rng);
-                    MT.UI.toast('”' + q + '”', 'quote', 5);
-                    MT.Audio.say(q, { voice: T.passenger.voice, pitch: T.passenger.pitch });
+                    if (!T.passenger.couple) {
+                        const q = MT.PASSENGERS.quoteFor(T.dest, T.pickup, this.isNight(), this.rng);
+                        MT.UI.toast('”' + q + '”', 'quote', 5);
+                        MT.Audio.say(q, { voice: T.passenger.voice, pitch: T.passenger.pitch });
+                    }
                     MT.UI.toast('Kör ' + T.passenger.name + ' till ' + T.dest.name + '.', '', 3);
                 }
             } else if (T.phase === 'riding') {
