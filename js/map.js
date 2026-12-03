@@ -221,8 +221,12 @@ MT.MAP = {
         { name: 'Supercharger Södermalm', x: 2012, y: 2062, price: 3.5 },
         { name: 'Supercharger Hammarby sjöstad', x: 2450, y: 2636, price: 3.5 },
         { name: 'Supercharger Liljeholmen', x: 822, y: 2574, price: 3.5 },
-        { name: 'Nyckelviken – nattladdning', x: 3472, y: 1904, price: 1.5 }
+        { name: 'Nyckelviken – nattladdning', x: 3472, y: 1904, price: 1.5 },
+        { name: 'Supercharger Nacka Forum', x: 3300, y: 2240, price: 4.5, race: true }
     ],
+
+    // --- Laddracet på 222:an: startplats på Folkungagatan (österut mot Danvikstull) ---
+    chargeRace: { start: [2080, 1950] },
 
     // --- Heta zoner för prishöjning (som i förarappen) ---
     hotspots: ['Stureplan', 'T-Centralen', 'Stadsgårdsterminalen (Finlandsfärjan)', 'Medborgarplatsen', 'Globen', 'Nationalarenan, Solna', 'Gröna Lund', 'Odenplan', 'Slussen', 'Hornstull'],

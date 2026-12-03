@@ -19,6 +19,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | H | Tuta | Tuta |
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
 | R | flaggknappen | Utmana en rivaltaxi |
+| L | Snabbladda / Ladda (kontaktikonen) | Laddracet på 222:an |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
 | G | skiftnyckeln | Garaget & chefen |
@@ -32,7 +33,8 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Vatten:** Riddarfjärden, Strömmen, Saltsjön, Årstaviken, Hammarby sjö och Brunnsviken. Finlandsfärjorna M/S AURORA och M/S SJÖJUNGFRUN ligger vid Stadsgårdskajen. SJÖJUNGFRUN tutar och avgår 16:30 och kommer tillbaka 10:00. Waxholmsbåtar trafikerar vattnet, och husbåtar ligger vid Söder Mälarstrand.
 - **Resor som i förarappen:** erbjudande med nedräkning, pris, prishöjning (×1,2–2,1 i heta zoner), nattaxa 22–06 och ibland en Arlandaresa (kör norrut på Sveavägen till E4-skylten). Kunden kliver in genom falkvingarna, säger något roligt (talsyntes på svenska om webbläsaren har det) och betygsätter dig.
 - **Betyg och dricks:** krockar och förseningar sänker betyget. Fem stjärnor ger dricks, och kommer du fram före utsatt tid får du en tidsbonus.
-- **Batteri:** åtta Superchargers (röda prickar på kartan). Nattladdning i Nyckelviken är billigast.
+- **Batteri:** nio Superchargers (röda prickar på kartan, röda ljuspelare när batteriet går under 35 %). Mätaren visar hur långt det är till närmaste laddare. Nattladdning i Nyckelviken är billigast.
+- **Laddracet på 222:an:** tryck Snabbladda så ställer du upp med sju andra taxibilar på Folkungagatan. Racet går via Danvikstull och Värmdöleden till Supercharger Nacka Forum. Alla får ladda, men placeringen bestämmer elpriset: från 1,50 kr/kWh för en etta till 5,90 för sist in. Det finns sex stolpar och åtta bilar, och knappen pulserar rött när batteriet går under 30 %.
 - **Rivaldueller:** Bolt-ligan, Stockholm Kurir och City V.I.P. Först till målet vinner.
 - **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang.
 - **Dag, natt och väder:** ett spelygn är 24 minuter. Det finns snöfall, regn och klart väder, snö på taken och kala vinterträd mellan november och mars.
@@ -60,6 +62,7 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/passengers.js` | Kundernas namn, repliker och omdömen (ren text) | berättelse (Gemini) |
 | `js/ui.js` | Panelerna, minikartan, stora kartan, garaget | gränssnitt |
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
+| `js/chargerace.js` | Laddracet på 222:an: startgrid, rival-AI, placering, racepris | logik |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
 Tips: `passengers.js` är bara text, så där kan man lägga till egna repliker utan att kunna programmera.

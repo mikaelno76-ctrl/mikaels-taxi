@@ -48,6 +48,12 @@ MT.CFG = {
         duelPrize: 400
     },
 
+    // --- Laddracet på 222:an (kr/kWh för placering 1–8) ---
+    chargeRace: {
+        prices: [1.5, 2.0, 2.5, 3.0, 3.6, 4.2, 4.9, 5.9],
+        playerSlot: 5             // startruta 0–7 (0 = pole position)
+    },
+
     // --- Trafik ---
     trafficCount: 46,
     offerTimeout: 15,             // sekunder att svara på en resa

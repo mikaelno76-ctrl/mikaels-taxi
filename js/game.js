@@ -74,6 +74,7 @@
             this.buildMarkers();
             this.buildChargers();
             this.buildRivals();
+            this.buildChargeRace();
             this.routeMesh = null;
 
             this.newState();
@@ -146,6 +147,7 @@
                     case 'KeyH': MT.Audio.hornOn(); break;
                     case 'KeyF': this.toggleWings(); break;
                     case 'KeyR': this.startDuel(); break;
+                    case 'KeyL': this.startChargeRace(); break;
                     case 'KeyC': this.cycleCamera(); break;
                     case 'KeyM': this.toggleMap(); break;
                     case 'KeyG': this.openShop(); break;
@@ -308,9 +310,9 @@
         buildRivals() {
             this.rivals = RIVALS.map((r) => {
                 const mesh = MT.Vehicles.makeCar(r.kind, r.color);
-                const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.textTexture(r.name, { w: 512, h: 96, color: '#fff', stroke: r.color, strokeWidth: 10, font: '800 56px Barlow, Arial' }), depthTest: false, transparent: true }));
-                label.scale.set(6, 1.15, 1);
-                label.position.y = 3.4;
+                const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.textTexture(r.name, { w: 512, h: 96, color: '#fff', stroke: r.color, strokeWidth: 10, font: '800 56px Barlow, Arial' }), depthTest: false, transparent: true, sizeAttenuation: false }));
+                label.scale.set(0.22, 0.042, 1);
+                label.position.y = 3.2;
                 mesh.add(label);
                 mesh.visible = false;
                 this.scene.add(mesh);
@@ -420,6 +422,7 @@
 
             this.missions(dt, st);
             this.duelUpdate(dt, st);
+            this.raceUpdate(dt, st);
             this.charging(dt, st);
             this.camUpdate(dt);
             this.placeCar();
@@ -464,11 +467,13 @@
                 else targets.push({ x: T.dest.px, y: T.dest.py, color: '#3ea6ff' });
             }
             if (S.duel) targets.push({ x: S.duel.finish.px, y: S.duel.finish.py, color: '#ff5a3c' });
+            if (S.race) targets.push({ x: this.raceCharger.cx, y: this.raceCharger.cy, color: '#ff4d5e' });
             return {
                 P: S.P, money: S.money, rating: S.rating, rides: S.rides, odo: S.odo, hour: S.hour, weather: S.weather, temp: S.temp,
                 input: this.input, trip: S.trip, duel: S.duel, surge: S.surge, camH: this.camH,
                 routePts: this.route && this.route.pts, routeLen: this.route ? this.route.len : 0, routeColor: this.routeColor || '#3ea6ff',
-                targets, rivals: this.rivals.map((r) => ({ x: r.x, y: r.y, color: r.color, visible: r.mesh.visible })),
+                targets, rivals: this.rivals.concat(this.racers).map((r) => ({ x: r.x, y: r.y, color: r.color, visible: r.mesh.visible })),
+                race: S.race, racePrice: S.race ? this.racePrice(S.race.pos) : 0, chargerDist: this.nearestChargerDist(),
                 rangeM: Math.max(0, S.P.battery) / (CFG.battery.drainPerMeter * st.drainMul)
             };
         },
@@ -489,7 +494,8 @@
             let vF = P.vx * fx + P.vy * fy;
             let vS = -P.vx * fy + P.vy * fx;
             const onPark = this.grid.typeAt(P.x, P.y) === MT.T.PARK;
-            const empty = P.battery <= 0;
+            const racing = S.race && S.race.state !== 'done';
+            const empty = P.battery <= 0 && !racing;
             this.boosting = !locked && I.boost && I.up && P.battery > 5;
             let maxV = empty ? CFG.battery.crawlSpeed : st.maxSpeed * (this.boosting ? C.boostMul : 1);
             if (onPark) maxV = Math.min(maxV, 11);
@@ -553,7 +559,8 @@
             S.odo += moved / 1000;
             P.battery -= moved * CFG.battery.drainPerMeter * st.drainMul * (this.boosting ? CFG.battery.boostDrainMul : 1) + dt * 0.002;
             if (P.battery < 0) P.battery = 0;
-            if (P.battery < 15 && !this.lowWarned) { this.lowWarned = true; MT.Audio.lowBattery(); MT.UI.toast('Batteriet under 15 % – sök upp en Supercharger (röda prickar på kartan).', 'warn', 5); }
+            if (racing && P.battery < 0.5) P.battery = 0.5;
+            if (P.battery < 15 && !this.lowWarned) { this.lowWarned = true; MT.Audio.lowBattery(); MT.UI.toast('Batteriet under 15 %! Tryck på Snabbladda för laddracet på 222:an, eller följ de röda ljuspelarna till närmaste Supercharger.', 'warn', 6); }
             if (P.battery > 25) this.lowWarned = false;
             if (P.battery <= 0 && !this.emptyWarned) { this.emptyWarned = true; MT.UI.toast('Batteriet är slut! Krutgumman kryper fram till närmaste laddare.', 'warn', 5); }
             if (P.battery > 2) this.emptyWarned = false;
@@ -770,6 +777,7 @@
         cancelTrip() {
             const S = this.S;
             if (S.duel) { this.endDuel(); MT.UI.toast('Du gav upp duellen. Rivalen skrattar hela vägen hem.', 'warn'); S.duelsLost++; return; }
+            if (S.race && S.race.state !== 'done' && !S.trip) { this.endChargeRace(); MT.UI.toast('Du lämnade laddkön. Laddlasse tackar för platsen.', 'warn'); return; }
             if (!S.trip) return;
             if (S.trip.phase === 'riding') { S.rating = Math.max(1, (S.rating * S.ratingN + 3) / (S.ratingN + 1)); MT.UI.toast(S.trip.passenger.name + ' fick kliva av. Betyget sjönk lite.', 'warn'); }
             else MT.UI.toast('Resan avbokad.');
@@ -842,13 +850,13 @@
         missions(dt, st) {
             const S = this.S, P = S.P;
             // rutten följer med
-            if (this.routeTarget && (S.trip || S.duel)) {
+            if (this.routeTarget && (S.trip || S.duel || (S.race && S.race.state !== 'done'))) {
                 this.routeT -= dt;
                 if (this.routeT <= 0) { this.routeT = 1.0; this.updateRoute(); }
             }
             if (this.routeMat) this.routeMat.uniforms.uTime.value = this.time;
             // nya erbjudanden
-            if (!S.trip && !S.duel) {
+            if (!S.trip && !S.duel && (!S.race || S.race.state === 'done')) {
                 if (S.offer) {
                     S.offer.t -= dt;
                     MT.UI.offerRing(S.offer.t / CFG.offerTimeout);
@@ -979,11 +987,12 @@
                 if (!this.chargeState || this.chargeState.c !== at) { this.chargeState = { c: at, cost: 0, start: P.battery }; MT.Audio.chargeStart(); }
                 const rate = CFG.battery.chargeRate * (P.battery < 80 ? 1 : 0.35);
                 const add = Math.min(rate * dt, 100 - P.battery);
-                const price = at.price * st.chargeMul;
+                const raced = this.racePriceState && this.racePriceState.c === at;
+                const price = (raced ? this.racePriceState.price : at.price) * st.chargeMul;
                 const cost = add * price;
                 if (S.money >= cost) { P.battery += add; S.money -= cost; this.chargeState.cost += cost; }
                 else if (!this.brokeWarned) { this.brokeWarned = true; MT.UI.toast('Kassan räcker inte för mer laddning. Kör en resa först!', 'warn'); }
-                MT.UI.charge({ name: at.name, batt: P.battery, cost: this.chargeState.cost, price: Math.round(price * 100) / 100 });
+                MT.UI.charge({ name: at.name + (raced ? ' · racepris' : ''), batt: P.battery, cost: this.chargeState.cost, price: Math.round(price * 100) / 100 });
             } else if (this.chargeState) {
                 const cs = this.chargeState;
                 if (P.battery - cs.start > 0.5) MT.UI.toast('Laddade ' + Math.round(P.battery - cs.start) + ' % för ' + U.kr(cs.cost) + '.', 'money', 3);
@@ -996,6 +1005,7 @@
         startDuel() {
             const S = this.S, P = S.P;
             if (S.duel) return;
+            if (S.race) { MT.UI.toast('Du står i laddkön – racea klart först.', 'warn'); return; }
             if (S.trip && S.trip.phase !== 'pickup') { MT.UI.toast('Du har en kund i bilen – duellera efter körningen.', 'warn'); return; }
             if (S.trip) this.clearTrip();
             if (S.offer) { S.offer = null; MT.UI.offer(null); }
