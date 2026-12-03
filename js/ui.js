@@ -314,6 +314,7 @@
             if (o.surge > 1) badge('×' + o.surge.toFixed(1).replace('.', ','));
             if (o.night) badge('Nattaxa', 'night');
             if (o.dest.kind === 'airport') badge('Arlanda', 'air');
+            if (o.passenger.couple) badge('2 personer', 'night');
             $('offer-pass').textContent = o.passenger.name + ' ' + fmtStars(o.passenger.rating);
             $('offer-pick').textContent = o.pickup.name;
             $('offer-pick-meta').textContent = Math.max(1, Math.round(o.toPickLen / 11 / 60)) + ' min · ' + U.km(o.toPickLen) + ' bort';

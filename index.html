@@ -47,6 +47,7 @@
           <div><b>Enter / N</b></div><div>Acceptera / avböj resa</div>
           <div><b>R</b></div><div>Utmana rivaltaxi</div>
           <div><b>L</b></div><div>Snabbladda: laddracet på 222:an</div>
+          <div><b>K</b></div><div>Kika på en reklamtavla</div>
           <div><b>C · M · G · Q</b></div><div>Kamera · karta · garage · radio</div>
         </div>
       </div>
@@ -86,6 +87,8 @@
     </div>
 
     <div id="toasts"></div>
+    <button id="ad-peek" class="hidden" title="Kika på reklamen (K)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>Kika på reklamen</span><kbd>K</kbd></button>
+    <div id="ad-chip" class="hidden"></div>
     <div id="area"></div>
     <div id="countdown"></div>
 
@@ -124,6 +127,16 @@
         <button id="b-decline" class="btn-ghost">Avböj</button>
         <button id="b-accept" class="btn-primary">Acceptera</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= Reklam: kort och samtal i baksätet ================= -->
+  <div id="ad-card" class="hidden"><div class="ad-card-in"><div class="ad-body"></div></div></div>
+  <div id="convo" class="hidden">
+    <div class="convo-card">
+      <div class="convo-head"><span class="convo-kicker">Samtal i baksätet · spelet är pausat</span><span class="convo-names"></span></div>
+      <div class="convo-log"></div>
+      <div class="convo-btns"></div>
     </div>
   </div>
 
@@ -207,5 +220,6 @@
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script src="js/chargerace.js"></script>
+<script src="js/ads.js"></script>
 </body>
 </html>
