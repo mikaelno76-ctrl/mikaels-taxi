@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mickels Taxi – Krutgumman</title>
+<meta name="theme-color" content="#07090c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%229%22 width=%2224%22 height=%2214%22 rx=%223%22 fill=%22%23ffd400%22/%3E%3Ctext x=%2216%22 y=%2220%22 font-size=%228%22 font-family=%22Arial%22 font-weight=%22900%22 text-anchor=%22middle%22%3ETAXI%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <!-- ================= Startskärm ================= -->
+  <div id="start">
+    <div class="start-inner">
+      <div class="logo">
+        <span class="logo-sign">TAXI</span>
+        <h1>Mickels Taxi</h1>
+        <p class="tag">Krutgumman · svart Model X · 43 000 mil</p>
+      </div>
+      <div id="loading">
+        <div class="load-bar"><div id="load-fill"></div></div>
+        <div id="load-text">Startar motorn…</div>
+      </div>
+      <div id="start-ready" class="hidden">
+        <button id="b-start" class="btn-primary">Starta passet</button>
+        <div class="start-opts">
+          <label>Grafik
+            <select id="opt-quality">
+              <option value="auto">Automatisk</option>
+              <option value="high">Hög</option>
+              <option value="low">Snabb (för mobil)</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" id="opt-voices" checked> Passagerare pratar</label>
+        </div>
+        <div class="keys">
+          <div><b>W A S D</b> / pilar</div><div>Köra & styra</div>
+          <div><b>Mellanslag</b></div><div>Ludicrous-boost</div>
+          <div><b>F</b></div><div>Falkvingedörrar</div>
+          <div><b>H</b></div><div>Tuta</div>
+          <div><b>Enter / N</b></div><div>Acceptera / avböj resa</div>
+          <div><b>R</b></div><div>Utmana rivaltaxi</div>
+          <div><b>C · M · G · Q</b></div><div>Kamera · karta · garage · radio</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div id="stats" class="panel">
+      <div class="brand"><span class="mini-sign">TAXI</span> Krutgumman</div>
+      <div class="stat-grid">
+        <div><span class="lbl">Kassa</span><span id="s-money" class="val money">450 kr</span></div>
+        <div><span class="lbl">Betyg</span><span id="s-rating" class="val">★ 4,92</span></div>
+        <div><span class="lbl">Körningar</span><span id="s-rides" class="val">0</span></div>
+        <div><span class="lbl">Mätare</span><span id="s-odo" class="val">43 000 mil</span></div>
+      </div>
+    </div>
+
+    <div id="right">
+      <div id="clock" class="panel chip"><span id="clock-time">15:00</span><span id="clock-wx"></span></div>
+      <canvas id="minimap" width="150" height="150"></canvas>
+      <div id="tools">
+        <button class="tool" id="b-map" title="Karta (M)"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14"/></svg></button>
+        <button class="tool" id="b-shop" title="Garage (G)"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L4 16.7 7.3 20l5.3-5.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.3-.6-.6-2.3z"/></svg></button>
+        <button class="tool" id="b-radio" title="Radio (Q)"><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4z M7 9l10-5 M15 14.5a2.5 2.5 0 1 0 0 .1 M7 13h3 M7 16h3"/></svg></button>
+        <button class="tool" id="b-cam" title="Kamera (C)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></button>
+        <button class="tool" id="b-duel" title="Utmana rival (R)"><svg viewBox="0 0 24 24"><path d="M5 21V4 M5 4h12l-2 4 2 4H5"/></svg></button>
+        <button class="tool" id="b-menu" title="Inställningar (Esc)"><svg viewBox="0 0 24 24"><path d="M4 7h16 M4 12h16 M4 17h16"/></svg></button>
+      </div>
+    </div>
+
+    <div id="trip" class="panel hidden">
+      <div class="trip-top"><span id="trip-phase">Hämta</span><span id="trip-fare"></span></div>
+      <div id="trip-title">Stureplan</div>
+      <div id="trip-sub">Agnes ★ 4,93</div>
+      <div class="trip-meta"><span id="trip-dist">1,2 km</span><span id="trip-eta"></span><button id="b-cancel" class="link">Avbryt</button></div>
+    </div>
+
+    <div id="toasts"></div>
+    <div id="area"></div>
+    <div id="countdown"></div>
+
+    <div id="dash">
+      <div class="dash-speed"><span id="speed">0</span><small>km/h</small></div>
+      <div class="dash-mid">
+        <div class="gears"><span data-g="P">P</span><span data-g="R">R</span><span data-g="N">N</span><span data-g="D" class="on">D</span></div>
+        <div class="batt"><div class="batt-bar"><div id="batt-fill"></div></div><span id="batt-pct">100 %</span></div>
+        <div id="range">≈ 9,5 km kvar</div>
+      </div>
+      <div id="radio-name">Radio av</div>
+    </div>
+
+    <div id="charge" class="panel hidden">
+      <div class="charge-title"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> <span id="charge-name">Supercharger</span></div>
+      <div class="charge-row"><span id="charge-pct">0 %</span><span id="charge-cost">0 kr</span></div>
+      <div class="charge-bar"><div id="charge-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ================= Reseerbjudande ================= -->
+  <div id="offer" class="hidden">
+    <div class="offer-card">
+      <div class="offer-head">
+        <span class="offer-kind">Krut X · Ny resa</span>
+        <svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="ring-bg"/><circle cx="20" cy="20" r="17" id="offer-ring" class="ring-fg"/></svg>
+      </div>
+      <div class="offer-fare"><span id="offer-fare">≈ 236 kr</span><span id="offer-badges"></span></div>
+      <div class="offer-pass" id="offer-pass">Agnes ★ 4,93</div>
+      <ol class="offer-legs">
+        <li><span class="dot g"></span><div><b id="offer-pick">Stureplan</b><small id="offer-pick-meta">3 min · 1,2 km bort</small></div></li>
+        <li><span class="dot b"></span><div><b id="offer-dest">Vasamuseet</b><small id="offer-dest-meta">6 min · 2,4 km</small></div></li>
+      </ol>
+      <div class="offer-btns">
+        <button id="b-decline" class="btn-ghost">Avböj</button>
+        <button id="b-accept" class="btn-primary">Acceptera</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Pekkontroller ================= -->
+  <div id="touch" class="hidden">
+    <div class="t-left">
+      <button class="t-btn" id="t-left" aria-label="Vänster"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="t-btn" id="t-right" aria-label="Höger"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="t-actions">
+      <button class="t-small" id="t-wings">Falkvingar</button>
+      <button class="t-small" id="t-horn">Tuta</button>
+    </div>
+    <div class="t-right">
+      <button class="t-btn t-boost" id="t-boost" aria-label="Boost"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
+      <button class="t-pedal brake" id="t-brake" aria-label="Broms/back">BROMS</button>
+      <button class="t-pedal gas" id="t-gas" aria-label="Gas">GAS</button>
+    </div>
+  </div>
+
+  <!-- ================= Stora kartan ================= -->
+  <div id="bigmap" class="hidden">
+    <canvas id="bigmap-c"></canvas>
+    <div class="bigmap-legend"><span><i class="lg-y"></i>Hämta</span><span><i class="lg-b"></i>Lämna</span><span><i class="lg-c"></i>Supercharger</span><span><i class="lg-r"></i>Prishöjning</span><button id="b-bigmap-close" class="btn-ghost">Stäng</button></div>
+  </div>
+
+  <!-- ================= Garage ================= -->
+  <div id="shop" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head"><h2>Garaget & chefen</h2><button class="btn-ghost" data-close>Stäng</button></div>
+      <p class="modal-lead">Investera körpengarna i Krutgumman eller i dig själv. <span id="shop-money"></span></p>
+      <div id="shop-list"></div>
+    </div>
+  </div>
+
+  <!-- ================= Meny ================= -->
+  <div id="menu" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head"><h2>Inställningar</h2><button class="btn-ghost" data-close>Stäng</button></div>
+      <div class="set-grid">
+        <label>Huvudvolym<input type="range" id="v-master" min="0" max="1" step="0.05"></label>
+        <label>Musik<input type="range" id="v-music" min="0" max="1" step="0.05"></label>
+        <label>Effekter<input type="range" id="v-sfx" min="0" max="1" step="0.05"></label>
+        <label class="chk"><input type="checkbox" id="m-voices"> Passagerare pratar (talsyntes)</label>
+        <label class="chk"><input type="checkbox" id="m-touch"> Visa pekkontroller</label>
+        <label class="chk"><input type="checkbox" id="m-mute"> Stäng av allt ljud</label>
+      </div>
+      <div class="set-row">
+        <span>Väder</span>
+        <div class="seg" id="m-weather"><button data-w="auto">Auto</button><button data-w="clear">Klart</button><button data-w="snow">Snö</button><button data-w="rain">Regn</button></div>
+      </div>
+      <div class="set-row">
+        <span>Spola tiden</span>
+        <div class="seg" id="m-time"><button data-h="8">Morgon</button><button data-h="12.5">Dag</button><button data-h="16.2">Skymning</button><button data-h="22">Natt</button></div>
+      </div>
+      <div class="set-row"><span>Kört fast?</span><button id="m-rescue" class="btn-ghost">Flytta bilen till närmaste gata</button></div>
+      <div class="set-row"><span>Statistik</span><span id="m-stats" class="muted"></span></div>
+      <div class="set-row"><button id="m-reset" class="btn-danger">Börja om från början</button><span id="m-reset-confirm" class="muted"></span></div>
+    </div>
+  </div>
+
+  <div id="fade"><div id="fade-text"></div></div>
+</div>
+
+<!-- Modulär arkitektur: varje del i sin egen fil (se README.md) -->
+<script src="lib/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/map.js"></script>
+<script src="js/grid.js"></script>
+<script src="js/roadgraph.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/landmarks.js"></script>
+<script src="js/world.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/radio.js"></script>
+<script src="js/passengers.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

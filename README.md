@@ -1,0 +1,65 @@
+# Mickels Taxi – Krutgumman 🚕
+
+Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
+
+Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller ljudfiler behövs.
+
+## Spela
+
+- **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
+- **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
+
+### Kontroller
+
+| Dator | Mobil | Vad |
+|---|---|---|
+| W A S D / piltangenter | ◀ ▶ GAS BROMS | Köra, styra, bromsa, backa |
+| Mellanslag | ⚡ | Ludicrous-boost (drar mer batteri) |
+| F | Falkvingar | Öppna/stänga falkvingedörrarna |
+| H | Tuta | Tuta |
+| Enter / N | Acceptera / Avböj | Svara på en ny resa |
+| R | flaggknappen | Utmana en rivaltaxi |
+| C | kameraknappen | Bakom bilen → helikopter → förarplats |
+| M | kartknappen (eller tryck på minikartan) | Stora kartan |
+| G | skiftnyckeln | Garaget & chefen |
+| Q | radioknappen | Byt radiokanal |
+| Esc | menyknappen | Inställningar, väder, tid, "kört fast?" |
+
+## Vad finns i spelet
+
+- **Stockholm:** Gamla stan, Södermalm, Norrmalm/City, Östermalm, Vasastan, Kungsholmen, Djurgården, Skeppsholmen, Långholmen, Solna, Hagastaden, Gärdet, Liljeholmen, Johanneshov, Hammarby sjöstad och Nacka med Nyckelviken. Över 12 000 hus med fönster som tänds på kvällen.
+- **Landmärken:** Stadshuset med tre kronor, Slottet, Storkyrkan, Tyska kyrkan, Riddarholmskyrkan, Riksdagen, Hötorgsskraporna, glasobelisken på Sergels torg, Katarinahissen, Globen, Kaknästornet, Gröna Lund (fritt fall, pariserhjul, berg-och-dalbana), Vasamuseets master, af Chapman, Kastellet och Nationalarenan.
+- **Vatten:** Riddarfjärden, Strömmen, Saltsjön, Årstaviken, Hammarby sjö och Brunnsviken. Finlandsfärjorna M/S AURORA och M/S SJÖJUNGFRUN ligger vid Stadsgårdskajen. SJÖJUNGFRUN tutar och avgår 16:30 och kommer tillbaka 10:00. Waxholmsbåtar trafikerar vattnet, och husbåtar ligger vid Söder Mälarstrand.
+- **Resor som i förarappen:** erbjudande med nedräkning, pris, prishöjning (×1,2–2,1 i heta zoner), nattaxa 22–06 och ibland en Arlandaresa (kör norrut på Sveavägen till E4-skylten). Kunden kliver in genom falkvingarna, säger något roligt (talsyntes på svenska om webbläsaren har det) och betygsätter dig.
+- **Betyg och dricks:** krockar och förseningar sänker betyget. Fem stjärnor ger dricks, och kommer du fram före utsatt tid får du en tidsbonus.
+- **Batteri:** åtta Superchargers (röda prickar på kartan). Nattladdning i Nyckelviken är billigast.
+- **Rivaldueller:** Bolt-ligan, Stockholm Kurir och City V.I.P. Först till målet vinner.
+- **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang.
+- **Dag, natt och väder:** ett spelygn är 24 minuter. Det finns snöfall, regn och klart väder, snö på taken och kala vinterträd mellan november och mars.
+- **Ljud:** elmotorns visslande, däckbrus, vind, stadsbrus, måsar vid vattnet, kyrkklockor i Gamla stan, färjans mistlur och tutande bilister.
+- **Radio:** P-Krut Synthwave, Nattkanalen Lo-fi och Schlagerradion Söder, där tonarten höjs var 16:e takt.
+- **Sparning:** pengar, betyg, uppgraderingar och mätarställning sparas i webbläsaren.
+
+## Filkarta (för dig och dina AI-kollegor)
+
+Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gången:
+
+| Fil | Innehåll | Passar |
+|---|---|---|
+| `js/config.js` | Alla siffror: fart, batteri, priser, start, dimma | vem som helst |
+| `js/map.js` | Stockholms öar, gator, parker, hållplatser, laddare, färjor | grafik (Claude) |
+| `js/grid.js` | Rutnät för kollision, hus- och trädplacering | grafik |
+| `js/roadgraph.js` | Vägnätet som graf: GPS-rutter och trafik | grafik |
+| `js/shaders.js` | Fönsterljus, vatten, himmel, vägmarkeringar, snö | grafik (Claude) |
+| `js/world.js` | Bygger 3D-staden, dag/natt-cykeln och vädret | grafik (Claude) |
+| `js/landmarks.js` | Stadshuset, Globen, Gröna Lund med flera | grafik (Claude) |
+| `js/vehicles.js` | Krutgumman, trafikbilar, SL-bussar, färjor, passagerare | grafik (Claude) |
+| `js/traffic.js` | Trafik-AI, färjornas tidtabell, båtar | grafik/logik |
+| `js/audio.js` | Alla ljudeffekter och talsyntes | ljud (ChatGPT) |
+| `js/radio.js` | De tre radiokanalerna (procedurell musik) | ljud (ChatGPT) |
+| `js/passengers.js` | Kundernas namn, repliker och omdömen (ren text) | berättelse (Gemini) |
+| `js/ui.js` | Panelerna, minikartan, stora kartan, garaget | gränssnitt |
+| `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
+| `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
+
+Tips: `passengers.js` är bara text, så där kan man lägga till egna repliker utan att kunna programmera.

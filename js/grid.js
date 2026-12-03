@@ -1,0 +1,293 @@
+// ============================================================================
+// GRID.JS – Gör om kartan till ett rutnät (4 x 4 m per ruta)
+// Används för kollision, var husen får stå, träd, parker och vatten.
+// ============================================================================
+(function () {
+    const U = MT.util;
+    const T = (MT.T = { WATER: 0, LAND: 1, ROAD: 2, PARK: 3, BUILDING: 4, LANDMARK: 5, TREE: 6 });
+
+    MT.Grid = {
+        build(map) {
+            const cs = 4;
+            const GW = Math.ceil(map.W / cs), GH = Math.ceil(map.H / cs), N = GW * GH;
+            const type = new Uint8Array(N);       // 0 = vatten
+            const noBuild = new Uint8Array(N);
+            const parkKind = new Uint8Array(N);   // 1 park, 2 skog, 3 fält
+            const under = new Uint8Array(N);      // väg som går över vatten (bro)
+            const waterDist = new Uint8Array(N);  // avstånd till vatten i rutor (max 60)
+            const roadIdx = new Int16Array(N).fill(-1);
+
+            const fillPoly = (pts, fn) => {
+                for (let j = 0; j < GH; j++) {
+                    const y = (j + 0.5) * cs;
+                    const xs = [];
+                    for (let i = 0, k = pts.length - 1; i < pts.length; k = i++) {
+                        const xi = pts[i][0], yi = pts[i][1], xk = pts[k][0], yk = pts[k][1];
+                        if (yi > y !== yk > y) xs.push(xi + ((y - yi) * (xk - xi)) / (yk - yi));
+                    }
+                    xs.sort((a, b) => a - b);
+                    for (let q = 0; q + 1 < xs.length; q += 2) {
+                        const i0 = Math.max(0, Math.ceil(xs[q] / cs - 0.5));
+                        const i1 = Math.min(GW - 1, Math.floor(xs[q + 1] / cs - 0.5));
+                        for (let i = i0; i <= i1; i++) fn(j * GW + i);
+                    }
+                }
+            };
+
+            // 1. Land
+            for (const L of map.land) fillPoly(L.pts, (k) => (type[k] = T.LAND));
+            // 2. Sjöar
+            for (const L of map.lakes) fillPoly(L.pts, (k) => (type[k] = T.WATER));
+            // 3. Parker
+            for (const P of map.parks) {
+                const kind = P.forest ? 2 : P.field ? 3 : 1;
+                fillPoly(P.pts, (k) => {
+                    if (type[k] === T.LAND) { type[k] = T.PARK; parkKind[k] = kind; }
+                });
+            }
+
+            // 4. Avstånd till vatten (BFS)
+            {
+                waterDist.fill(255);
+                const q = new Int32Array(N);
+                let qh = 0, qt = 0;
+                for (let k = 0; k < N; k++) if (type[k] === T.WATER) { waterDist[k] = 0; q[qt++] = k; }
+                while (qh < qt) {
+                    const k = q[qh++];
+                    const d = waterDist[k];
+                    if (d >= 60) continue;
+                    const i = k % GW, j = (k / GW) | 0;
+                    const nb = [i > 0 ? k - 1 : -1, i < GW - 1 ? k + 1 : -1, j > 0 ? k - GW : -1, j < GH - 1 ? k + GW : -1];
+                    for (const n of nb) if (n >= 0 && waterDist[n] > d + 1) { waterDist[n] = d + 1; q[qt++] = n; }
+                }
+                for (let k = 0; k < N; k++) if (type[k] !== T.WATER && waterDist[k] <= 3) noBuild[k] = 1; // kajpromenad
+            }
+
+            // 5. Vägar (inkl. trottoarer)
+            const SIDEWALK = 5;
+            map.roads.forEach((r, ri) => {
+                const hw = r.w / 2;
+                for (let s = 1; s < r.pts.length; s++) {
+                    const [ax, ay] = r.pts[s - 1], [bx, by] = r.pts[s];
+                    const pad = hw + SIDEWALK;
+                    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - pad) / cs)), i1 = Math.min(GW - 1, Math.ceil((Math.max(ax, bx) + pad) / cs));
+                    const j0 = Math.max(0, Math.floor((Math.min(ay, by) - pad) / cs)), j1 = Math.min(GH - 1, Math.ceil((Math.max(ay, by) + pad) / cs));
+                    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                        const k = j * GW + i;
+                        const d = U.segDist((i + 0.5) * cs, (j + 0.5) * cs, ax, ay, bx, by).d;
+                        if (d < hw) {
+                            if (type[k] === T.WATER) under[k] = 1;
+                            type[k] = T.ROAD; roadIdx[k] = ri; noBuild[k] = 1;
+                        } else if (d < pad && type[k] !== T.WATER && type[k] !== T.ROAD) {
+                            noBuild[k] = 1;
+                        }
+                    }
+                }
+            });
+
+            // Smala remsor mellan gata och vatten blir kajpromenad (inga hus)
+            {
+                const roadDist = new Uint8Array(N).fill(255);
+                const q = new Int32Array(N);
+                let qh = 0, qt = 0;
+                for (let k = 0; k < N; k++) if (type[k] === T.ROAD) { roadDist[k] = 0; q[qt++] = k; }
+                while (qh < qt) {
+                    const k = q[qh++];
+                    const d = roadDist[k];
+                    if (d >= 12) continue;
+                    const i = k % GW, j = (k / GW) | 0;
+                    const nb = [i > 0 ? k - 1 : -1, i < GW - 1 ? k + 1 : -1, j > 0 ? k - GW : -1, j < GH - 1 ? k + GW : -1];
+                    for (const n of nb) if (n >= 0 && roadDist[n] > d + 1) { roadDist[n] = d + 1; q[qt++] = n; }
+                }
+                for (let k = 0; k < N; k++) {
+                    if (type[k] === T.WATER || type[k] === T.ROAD) continue;
+                    if (waterDist[k] <= 9 && roadDist[k] <= 9 && waterDist[k] + roadDist[k] <= 12) noBuild[k] = 1;
+                }
+            }
+
+            const idx = (x, y) => {
+                const i = Math.floor(x / cs), j = Math.floor(y / cs);
+                if (i < 0 || j < 0 || i >= GW || j >= GH) return -1;
+                return j * GW + i;
+            };
+            const markRect = (x0, y0, x1, y1, fn) => {
+                const i0 = Math.max(0, Math.floor(x0 / cs)), i1 = Math.min(GW - 1, Math.floor((x1 - 0.01) / cs));
+                const j0 = Math.max(0, Math.floor(y0 / cs)), j1 = Math.min(GH - 1, Math.floor((y1 - 0.01) / cs));
+                for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * GW + i);
+            };
+            const markCircle = (cx, cy, r, fn) => {
+                markRect(cx - r, cy - r, cx + r, cy + r, (k) => {
+                    const i = k % GW, j = (k / GW) | 0;
+                    if (Math.hypot((i + 0.5) * cs - cx, (j + 0.5) * cs - cy) <= r) fn(k);
+                });
+            };
+
+            // Närmaste punkt på någon väg
+            const nearestRoad = (x, y) => {
+                let best = null;
+                map.roads.forEach((r) => {
+                    for (let s = 1; s < r.pts.length; s++) {
+                        const [ax, ay] = r.pts[s - 1], [bx, by] = r.pts[s];
+                        const q = U.segDist(x, y, ax, ay, bx, by);
+                        if (!best || q.d < best.d) {
+                            const L = Math.hypot(bx - ax, by - ay) || 1;
+                            best = { d: q.d, x: q.x, y: q.y, dx: (bx - ax) / L, dy: (by - ay) / L, w: r.w, road: r };
+                        }
+                    }
+                });
+                return best;
+            };
+
+            // 6. Landmärken
+            for (const L of map.landmarks) {
+                markRect(L.x - L.w / 2, L.y - L.d / 2, L.x + L.w / 2, L.y + L.d / 2, (k) => {
+                    noBuild[k] = 1;
+                    if (type[k] !== T.ROAD && type[k] !== T.WATER) type[k] = T.LANDMARK;
+                });
+            }
+
+            // 7. Hållplatser: lägg dem på trottoaren bredvid närmaste gata
+            for (const s of map.stops) {
+                const n = nearestRoad(s.x, s.y);
+                let nx = s.x - n.x, ny = s.y - n.y;
+                const L = Math.hypot(nx, ny);
+                if (L < 0.5) { nx = -n.dy; ny = n.dx; } else { nx /= L; ny /= L; }
+                s.road = { x: n.x, y: n.y, dx: n.dx, dy: n.dy, w: n.w };
+                s.px = n.x + nx * (n.w / 2 + 2.6);
+                s.py = n.y + ny * (n.w / 2 + 2.6);
+                s.side = { x: nx, y: ny };
+                markCircle(s.px, s.py, 7, (k) => { noBuild[k] = 2; if (type[k] === T.PARK) type[k] = T.LAND; });
+            }
+
+            // 8. Superchargers: platta bredvid gatan
+            for (const c of map.chargers) {
+                const n = nearestRoad(c.x, c.y);
+                let nx = c.x - n.x, ny = c.y - n.y;
+                const L = Math.hypot(nx, ny) || 1;
+                nx /= L; ny /= L;
+                c.cx = n.x + nx * (n.w / 2 + 15);
+                c.cy = n.y + ny * (n.w / 2 + 15);
+                c.dir = { x: n.dx, y: n.dy };
+                c.normal = { x: nx, y: ny };
+                markCircle(c.cx, c.cy, 21, (k) => {
+                    noBuild[k] = 2;
+                    if (type[k] === T.PARK) type[k] = T.LAND;
+                    if (type[k] === T.WATER) { /* låt vatten vara */ }
+                });
+                // infart mot gatan
+                for (let t = 0; t <= 16; t += 2) markCircle(c.cx - nx * t, c.cy - ny * t, 9, (k) => { noBuild[k] = 2; if (type[k] === T.PARK) type[k] = T.LAND; });
+            }
+
+            const districtAt = (x, y) => {
+                for (const d of map.districts) {
+                    const r = d.rect;
+                    if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return d;
+                }
+                return map.districts[4];
+            };
+
+            // 9. Höga torn
+            const buildings = [];
+            const rng = U.rng(20161217);
+            for (const t of map.towers) {
+                const x0 = t.x - t.w / 2, y0 = t.y - t.d / 2;
+                markRect(x0, y0, x0 + t.w, y0 + t.d, (k) => { if (type[k] !== T.ROAD && type[k] !== T.WATER) { type[k] = T.BUILDING; noBuild[k] = 1; } });
+                buildings.push({ x: x0, y: y0, w: t.w, d: t.d, h: t.h, col: t.col, roof: '#3b3f45', style: 1, pitched: 0 });
+            }
+
+            // 10. Vanliga hus – girig packning i varje kvarter
+            const used = new Uint8Array(N);
+            const trees = [];
+            const free = (k) => type[k] === T.LAND && !noBuild[k] && !used[k];
+            for (let j = 0; j < GH; j++) {
+                for (let i = 0; i < GW; i++) {
+                    const k = j * GW + i;
+                    if (!free(k)) continue;
+                    const x = (i + 0.5) * cs, y = (j + 0.5) * cs;
+                    const D = districtAt(x, y);
+                    let fw = U.randInt(rng, D.fp[0], D.fp[1]), fd = U.randInt(rng, D.fp[0], D.fp[1]);
+                    const fits = (w, d) => {
+                        if (i + w > GW || j + d > GH) return false;
+                        for (let jj = j; jj < j + d; jj++) for (let ii = i; ii < i + w; ii++) if (!free(jj * GW + ii)) return false;
+                        return true;
+                    };
+                    while (fw > 1 || fd > 1) {
+                        if (fits(fw, fd)) break;
+                        if (fw >= fd && fw > 1) fw--; else fd--;
+                    }
+                    if (fw < 2 || fd < 2 || !fits(fw, fd)) { used[k] = 1; continue; }
+                    for (let jj = j; jj < j + fd; jj++) for (let ii = i; ii < i + fw; ii++) used[jj * GW + ii] = 1;
+
+                    const bx = i * cs, by = j * cs, bw = fw * cs, bd = fd * cs;
+                    if (rng() > D.density) {
+                        // gård / trädgård
+                        if (rng() < 0.7) {
+                            const tx = bx + bw / 2 + (rng() - 0.5) * bw * 0.5, ty = by + bd / 2 + (rng() - 0.5) * bd * 0.5;
+                            trees.push({ x: tx, y: ty, s: U.randRange(rng, 0.8, 1.25), kind: rng() < 0.35 ? 1 : 0 });
+                            const tk = idx(tx, ty);
+                            if (tk >= 0) type[tk] = T.TREE;
+                        }
+                        continue;
+                    }
+                    let h = U.randRange(rng, D.h[0], D.h[1]);
+                    let style = 0;
+                    if (D.modern && rng() < D.modern) { style = 1; if (rng() < 0.18) h *= U.randRange(rng, 1.4, 2.1); }
+                    else if (rng() < 0.25) style = 2;
+                    const col = new THREE.Color(U.pick(rng, D.cols));
+                    col.offsetHSL((rng() - 0.5) * 0.02, (rng() - 0.5) * 0.06, (rng() - 0.5) * 0.06);
+                    const pitched = style !== 1 && h < 30 && rng() < D.pitched;
+                    for (let jj = j; jj < j + fd; jj++) for (let ii = i; ii < i + fw; ii++) type[jj * GW + ii] = T.BUILDING;
+                    buildings.push({ x: bx, y: by, w: bw, d: bd, h, col: '#' + col.getHexString(), roof: U.pick(rng, D.roofs), style, pitched: pitched ? U.clamp(Math.min(bw, bd) * 0.38, 3, 7.5) : 0 });
+                }
+            }
+
+            // 11. Träd i parker och skogar
+            for (let j = 0; j < GH; j++) {
+                for (let i = 0; i < GW; i++) {
+                    const k = j * GW + i;
+                    if (type[k] !== T.PARK || noBuild[k]) continue;
+                    const pk = parkKind[k];
+                    const p = pk === 2 ? 0.05 : pk === 3 ? 0.004 : 0.026;
+                    if (rng() > p) continue;
+                    const x = (i + rng()) * cs, y = (j + rng()) * cs;
+                    trees.push({ x, y, s: U.randRange(rng, 0.8, pk === 2 ? 1.5 : 1.3), kind: rng() < (pk === 2 ? 0.6 : 0.22) ? 1 : 0 });
+                    type[k] = T.TREE;
+                }
+            }
+            // Alléer
+            for (const r of map.roads) {
+                if (!r.trees) continue;
+                for (let s = 1; s < r.pts.length; s++) {
+                    const [ax, ay] = r.pts[s - 1], [bx, by] = r.pts[s];
+                    const L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L;
+                    for (let t = 8; t < L - 8; t += 15) {
+                        for (const side of [-1, 1]) {
+                            const off = r.w / 2 + 2.4;
+                            const x = ax + dx * t - dy * off * side, y = ay + dy * t + dx * off * side;
+                            const k = idx(x, y);
+                            if (k < 0 || noBuild[k] === 2 || (type[k] !== T.LAND && type[k] !== T.PARK)) continue;
+                            trees.push({ x, y, s: U.randRange(rng, 0.85, 1.1), kind: 0, avenue: true });
+                            type[k] = T.TREE;
+                        }
+                    }
+                }
+            }
+
+            const G = {
+                cs, GW, GH, type, noBuild, parkKind, under, waterDist, roadIdx, buildings, trees,
+                idx, districtAt, nearestRoad,
+                typeAt(x, y) { const k = idx(x, y); return k < 0 ? -1 : type[k]; },
+                blocked(x, y) {
+                    const k = idx(x, y);
+                    if (k < 0) return true;
+                    const t = type[k];
+                    return t === T.WATER || t === T.BUILDING || t === T.LANDMARK || t === T.TREE;
+                },
+                isRoad(x, y) { const k = idx(x, y); return k >= 0 && type[k] === T.ROAD; },
+                overWater(x, y) { const k = idx(x, y); return k >= 0 && under[k] === 1; },
+                waterNear(x, y) { const k = idx(x, y); return k < 0 ? 0 : waterDist[k] * cs; }
+            };
+            return G;
+        }
+    };
+})();
