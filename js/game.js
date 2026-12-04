@@ -141,6 +141,7 @@
             const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' };
             addEventListener('keydown', (e) => {
                 if (!this.started) return;
+                if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
                 if (map[e.code]) { this.input[map[e.code]] = true; e.preventDefault(); }
                 if (e.repeat) return;
                 switch (e.code) {
@@ -154,7 +155,7 @@
                     case 'KeyQ': this.cycleRadio(); break;
                     case 'Enter': case 'KeyY': this.acceptOffer(); break;
                     case 'KeyN': this.declineOffer(); break;
-                    case 'Escape': if (this.modalOpen()) this.closeModals(); else this.openMenu(); break;
+                    case 'Escape': if (MT.Feedback && MT.Feedback.open) MT.Feedback.skip(); else if (this.modalOpen()) this.closeModals(); else this.openMenu(); break;
                 }
             });
             addEventListener('keyup', (e) => {
@@ -372,7 +373,7 @@
             this.time = (this.time || 0) + dt;
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden');
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!(MT.Feedback && MT.Feedback.open);
             if (!frozen) this.update(dt);
             this.render();
             this.adaptResolution(dt);
@@ -955,6 +956,7 @@
             MT.UI.toast(parts.join(' · '), '', 4);
             MT.Audio.say(MT.PASSENGERS.thanks[Math.floor(this.rng() * MT.PASSENGERS.thanks.length)], { voice: T.passenger.voice, pitch: T.passenger.pitch });
             this.save();
+            if (MT.Feedback) MT.Feedback.afterRide(stars, T.passenger);
         },
 
         arlanda() {
