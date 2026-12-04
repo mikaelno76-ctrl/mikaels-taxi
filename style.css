@@ -37,7 +37,22 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .logo h1 { font: 800 clamp(44px, 11vw, 76px)/0.95 var(--fc); letter-spacing: 0.5px; margin-top: 14px; text-wrap: balance; }
 .logo-sign { display: inline-block; background: var(--taxi); color: #111; font: 800 18px/1 var(--fc); padding: 7px 16px; border-radius: 6px 6px 3px 3px; box-shadow: 0 0 40px rgba(255, 212, 0, 0.45); }
 .tag { color: var(--muted); margin-top: 10px; font-size: 16px; }
-#loading { margin-top: 34px; }
+#loading { margin-top: 26px; }
+.city-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.city-pick button { text-align: left; padding: 11px 14px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); min-height: 64px; transition: border-color 0.15s, background 0.15s; }
+.city-pick button b { display: block; font: 800 20px/1.1 var(--fc); letter-spacing: 0.3px; }
+.city-pick button span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; margin-top: 3px; }
+.city-pick button.on { border-color: var(--taxi); background: rgba(255, 212, 0, 0.10); box-shadow: 0 0 0 1px var(--taxi) inset; }
+.city-pick button.on b::after { content: ' ✓'; color: var(--taxi); }
+@media (max-height: 520px) {
+  #start { overflow-y: auto; place-items: start center; padding-top: 14px; }
+  .logo h1 { font-size: 40px; margin-top: 8px; }
+  .logo h1 br { display: none; }
+  .logo-sign { font-size: 14px; padding: 5px 12px; }
+  .tag { margin-top: 4px; font-size: 14px; }
+  .city-pick { margin-top: 12px; } .city-pick button { min-height: 46px; padding: 7px 12px; } .city-pick button span { display: none; }
+  #loading { margin-top: 14px; } #start-ready { margin-top: 14px; } .start-opts { margin-top: 10px; }
+}
 .load-bar { height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 6px; overflow: hidden; }
 #load-fill { height: 100%; width: 5%; background: linear-gradient(90deg, var(--taxi), #ffe866); transition: width 0.3s; }
 #load-text { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }

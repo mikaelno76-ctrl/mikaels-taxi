@@ -1,6 +1,6 @@
 # Mickels Taxi – Krutgumman 🚕
 
-Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
+Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Eskilstuna – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
 
 Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller ljudfiler behövs.
 
@@ -8,6 +8,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 
 - **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
 - **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
+- **Välj stad** på startskärmen (Stockholm eller Eskilstuna) eller i menyn under "Stad". Man kan också länka direkt: `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
 
 ### Kontroller
 
@@ -19,7 +20,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | H | Tuta | Tuta |
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
 | R | flaggknappen | Utmana en rivaltaxi |
-| L | Snabbladda / Ladda (kontaktikonen) | Laddracet på 222:an |
+| L | Snabbladda / Ladda (kontaktikonen) | Laddracet (222:an i Stockholm, Folkparksvägen i Eskilstuna) |
 | K | Kika på reklamen | Slow motion mot närmaste reklamtavla |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
@@ -30,7 +31,8 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 ## Vad finns i spelet
 
 - **Stockholm:** Gamla stan, Södermalm, Norrmalm/City, Östermalm, Vasastan, Kungsholmen, Djurgården, Skeppsholmen, Långholmen, Solna, Hagastaden, Gärdet, Liljeholmen, Johanneshov, Hammarby sjöstad och Nacka med Nyckelviken. Över 12 000 hus med fönster som tänds på kvällen.
-- **Landmärken:** Stadshuset med tre kronor, Slottet, Storkyrkan, Tyska kyrkan, Riddarholmskyrkan, Riksdagen, Hötorgsskraporna, glasobelisken på Sergels torg, Katarinahissen, Globen, Kaknästornet, Gröna Lund (fritt fall, pariserhjul, berg-och-dalbana), Vasamuseets master, af Chapman, Kastellet och Nationalarenan.
+- **Eskilstuna (första utkastet):** Eskilstunaån med forsarna vid Tunafors och Faktoriholmarna, Klosters kyrka med sina två 62 meter höga torn i Stadsparken, Fors kyrka med barockspiran, Rademachersmedjornas röda smedjor, Eskilstuna C med ett regionaltåg vid perrongen, Fristadstorget med fontänen, Stadshuset, Stadshotellet, Munktellstaden med museet, skorstenen och Munktellarenan, Stadsmuseet på Faktoriholmarna, Gamla staden kring Köpmangatan, Tunavallen med strålkastare, Parken Zoo (berg-och-dalbana, karusell och giraffer), Tuna Park och ReTuna. Gator: E20, Västerleden, Folkparksvägen, Kungsgatan, Drottninggatan, Hamngatan, Rademachergatan, Nybron, Strandgatan, Västergatan, Mälarvägen, Torshällavägen med flera. Lägena bygger på riktiga koordinater, men kartan är förenklad och lite ihoptryckt, så gatorna går ungefär rätt men inte exakt. Flygresan går österut på E20 mot Arlanda (1 890 kr), och laddracet går från Folkparksvägen till Supercharger Tuna Park.
+- **Landmärken i Stockholm:** Stadshuset med tre kronor, Slottet, Storkyrkan, Tyska kyrkan, Riddarholmskyrkan, Riksdagen, Hötorgsskraporna, glasobelisken på Sergels torg, Katarinahissen, Globen, Kaknästornet, Gröna Lund (fritt fall, pariserhjul, berg-och-dalbana), Vasamuseets master, af Chapman, Kastellet och Nationalarenan.
 - **Vatten:** Riddarfjärden, Strömmen, Saltsjön, Årstaviken, Hammarby sjö och Brunnsviken. Finlandsfärjorna M/S AURORA och M/S SJÖJUNGFRUN ligger vid Stadsgårdskajen. SJÖJUNGFRUN tutar och avgår 16:30 och kommer tillbaka 10:00. Waxholmsbåtar trafikerar vattnet, och husbåtar ligger vid Söder Mälarstrand.
 - **Resor som i förarappen:** erbjudande med nedräkning, pris, prishöjning (×1,2–2,1 i heta zoner), nattaxa 22–06 och ibland en Arlandaresa (kör norrut på Sveavägen till E4-skylten). Kunden kliver in genom falkvingarna, säger något roligt (talsyntes på svenska om webbläsaren har det) och betygsätter dig.
 - **Betyg och dricks:** krockar och förseningar sänker betyget. Fem stjärnor ger dricks, och kommer du fram före utsatt tid får du en tidsbonus.
@@ -51,23 +53,27 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | Fil | Innehåll | Passar |
 |---|---|---|
 | `js/config.js` | Alla siffror: fart, batteri, priser, start, dimma | vem som helst |
-| `js/map.js` | Stockholms öar, gator, parker, hållplatser, laddare, färjor | grafik (Claude) |
+| `js/cities/stockholm.js` | Stockholm: öar, gator, parker, hållplatser, laddare, färjor, landmärken, repliker | grafik (Claude) |
+| `js/cities/eskilstuna.js` | Eskilstuna: ån, gator, parker, hållplatser, laddare, landmärken, repliker | grafik (Claude) |
+| `js/city.js` | Väljer stad (startskärmen, menyn eller `#eskilstuna` i adressen) | rör sällan |
 | `js/grid.js` | Rutnät för kollision, hus- och trädplacering | grafik |
 | `js/roadgraph.js` | Vägnätet som graf: GPS-rutter och trafik | grafik |
 | `js/shaders.js` | Fönsterljus, vatten, himmel, vägmarkeringar, snö | grafik (Claude) |
 | `js/world.js` | Bygger 3D-staden, dag/natt-cykeln och vädret | grafik (Claude) |
-| `js/landmarks.js` | Stadshuset, Globen, Gröna Lund med flera | grafik (Claude) |
+| `js/landmarks.js` | Gemensamma hjälpfunktioner för landmärken och vägskyltar | grafik (Claude) |
 | `js/vehicles.js` | Krutgumman, trafikbilar, SL-bussar, färjor, passagerare | grafik (Claude) |
 | `js/traffic.js` | Trafik-AI, färjornas tidtabell, båtar | grafik/logik |
 | `js/audio.js` | Alla ljudeffekter och talsyntes | ljud (ChatGPT) |
 | `js/radio.js` | De tre radiokanalerna (procedurell musik) | ljud (ChatGPT) |
-| `js/passengers.js` | Kundernas namn, repliker och omdömen (ren text) | berättelse (Gemini) |
+| `js/passengers.js` | Kundernas namn, tack och omdömen (stadens egna repliker ligger i stadsfilen) | berättelse (Gemini) |
 | `js/ui.js` | Panelerna, minikartan, stora kartan, garaget | gränssnitt |
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
-| `js/chargerace.js` | Laddracet på 222:an: startgrid, rival-AI, placering, racepris | logik |
+| `js/chargerace.js` | Laddracet: startgrid, rival-AI, placering, racepris | logik |
 | `js/ads.js` | Reklam: annonstexter, tavlornas platser, samtalen i baksätet, radiospots | text + logik |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
-Tips: `passengers.js` är bara text, så där kan man lägga till egna repliker utan att kunna programmera.
+Tips: repliker och omdömen är bara text (fältet `quotes` i stadsfilen), så där kan man lägga till egna utan att kunna programmera.
+
+**Rätta Eskilstunas karta:** öppna `js/cities/eskilstuna.js`. Varje gata är en lista med punkter i meter (x österut, y söderut, kartan är 3 600 × 3 000 m). Ån är listan `RIVER` högst upp, och gatorna längs kajerna (Hamngatan, Strandgatan) följer ån automatiskt. Landmärken flyttas med `x` och `y` i listan `landmarks`.
 
 **Lägga till en ny annons (t.ex. Projektträdet):** öppna `js/ads.js` och kopiera blocket för Relationspiloten i `MT.ADS.list`. Byt titel, texter, länk och färger. Tavlorna, bussarna och radion turas sedan om mellan annonserna. Nya samtal i baksätet läggs till i `MT.ADS.couples` på samma sätt.

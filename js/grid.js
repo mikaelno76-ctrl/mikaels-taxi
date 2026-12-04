@@ -36,11 +36,12 @@
 
             // 1. Land
             for (const L of map.land) fillPoly(L.pts, (k) => (type[k] = T.LAND));
-            // 2. Sjöar
+            // 2. Sjöar och åar – och holmar mitt i dem
             for (const L of map.lakes) fillPoly(L.pts, (k) => (type[k] = T.WATER));
-            // 3. Parker
+            for (const L of map.islands || []) fillPoly(L.pts, (k) => (type[k] = T.LAND));
+            // 3. Parker (plaza = stenlagt torg eller parkering, utan träd)
             for (const P of map.parks) {
-                const kind = P.forest ? 2 : P.field ? 3 : 1;
+                const kind = P.forest ? 2 : P.field ? 3 : P.plaza ? 4 : 1;
                 fillPoly(P.pts, (k) => {
                     if (type[k] === T.LAND) { type[k] = T.PARK; parkKind[k] = kind; }
                 });
@@ -178,12 +179,13 @@
                 for (let t = 0; t <= 16; t += 2) markCircle(c.cx - nx * t, c.cy - ny * t, 9, (k) => { noBuild[k] = 2; if (type[k] === T.PARK) type[k] = T.LAND; });
             }
 
+            const fallback = map.districts.find((d) => d.id === map.fallbackDistrict) || map.districts[0];
             const districtAt = (x, y) => {
                 for (const d of map.districts) {
                     const r = d.rect;
                     if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return d;
                 }
-                return map.districts[4];
+                return fallback;
             };
 
             // 9. Höga torn
@@ -247,7 +249,7 @@
                     const k = j * GW + i;
                     if (type[k] !== T.PARK || noBuild[k]) continue;
                     const pk = parkKind[k];
-                    const p = pk === 2 ? 0.05 : pk === 3 ? 0.004 : 0.026;
+                    const p = pk === 2 ? 0.05 : pk === 3 ? 0.004 : pk === 4 ? 0 : 0.026;
                     if (rng() > p) continue;
                     const x = (i + rng()) * cs, y = (j + rng()) * cs;
                     trees.push({ x, y, s: U.randRange(rng, 0.8, pk === 2 ? 1.5 : 1.3), kind: rng() < (pk === 2 ? 0.6 : 0.22) ? 1 : 0 });

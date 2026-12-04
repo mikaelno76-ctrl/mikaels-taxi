@@ -37,14 +37,15 @@
 
         api: {
             spawn(car, px, py, minD, maxD) {
-                const E = this.graph.edges;
+                // bussar håller sig till breda gator (finns det inga tar de vilken gata som helst)
+                if (!this.wide) this.wide = this.graph.edges.filter((e) => e.w >= 18);
+                const E = car.kind === 'bus' && this.wide.length ? this.wide : this.graph.edges;
                 for (let tries = 0; tries < 60; tries++) {
                     const e = E[Math.floor(this.rng() * E.length)];
-                    if (car.kind === 'bus' && e.w < 18) continue;
                     const s = this.rng() * e.len;
                     const p = U.pointAlong(e.pts, s);
                     const d = Math.hypot(p.x - px, p.y - py);
-                    if ((d < minD || d > maxD) && tries < 55) continue;
+                    if ((d < minD || d > maxD) && tries < 59) continue;
                     car.edge = e; car.dir = this.rng() < 0.5 ? 1 : -1; car.s = car.dir === 1 ? s : e.len - s;
                     car.v = 6 + this.rng() * 5;
                     this.place(car, true);

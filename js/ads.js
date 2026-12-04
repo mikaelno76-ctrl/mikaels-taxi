@@ -21,23 +21,13 @@ MT.ADS = {
         }
     ],
 
-    // Platser för reklamtavlor: gata, hur långt längs gatan (0–1), sida (1 = höger i gatans riktning)
-    billboards: [
-        { road: 'Stadsgårdsleden', t: 0.55, side: -1 },
-        { road: 'Strandvägen', t: 0.62, side: 1 },
-        { road: 'Sveavägen', t: 0.16, side: 1 },
-        { road: 'Söder Mälarstrand', t: 0.5, side: 1 },
-        { road: 'Folkungagatan – Värmdöleden', t: 0.66, side: -1 },
-        { road: 'Valhallavägen', t: 0.8, side: 1 },
-        { road: 'Norr Mälarstrand', t: 0.78, side: 1 },
-        { road: 'Hammarby allé', t: 0.45, side: -1 },
-        { road: 'Nynäsvägen', t: 0.55, side: 1 }
-    ],
+    // Platser för reklamtavlor finns i stadsfilerna (adSites) – olika gator i olika städer.
+    // {stad}, {fint} och {folkligt} i texterna byts mot stadens egna ord.
 
     radio: [
         'Du lyssnar på P-Krut. Söker du någon som faktiskt går ihop med dig? Prova Relationspiloten, rollspelet som hittar likasinnade. {spoken}.',
         'Reklam. Sluta svajpa, börja prata. Relationspiloten. {spoken}.',
-        'Ensam i Stockholm? Det är fler än du tror. Relationspiloten hittar människor som tänker som du. {spoken}.'
+        'Ensam i {stad}? Det är fler än du tror. Relationspiloten hittar människor som tänker som du. {spoken}.'
     ],
 
     // Par och vänner i baksätet. p = vem som pratar (0 eller 1), choices = Mickes svar
@@ -69,7 +59,7 @@ MT.ADS = {
                     { t: 'Kör på, jag tittar på vägen!', reply: [{ p: 0, t: 'Vilken snäll pojke.' }] },
                     { t: 'Hur länge har ni varit ihop?', reply: [{ p: 0, t: 'Sju månader. Barnbarnen satte upp mig på Relationspiloten.' }] }
                 ] },
-                { p: 0, t: 'Jag trodde datorn skulle para ihop mig med en golfspelare från Danderyd. Den gav mig en snickare från Hägersten.' },
+                { p: 0, t: 'Jag trodde datorn skulle para ihop mig med en golfspelare från {fint}. Den gav mig en snickare från {folkligt}.' },
                 { p: 1, t: 'Vi läser samma böcker och skrattar åt samma saker. Det räcker långt, det.' },
                 { choices: [
                     { t: 'Det låter som en riktigt bra match.', reply: [{ p: 1, t: 'Den förstod oss bättre än vi själva, faktiskt.' }] },
@@ -88,7 +78,7 @@ MT.ADS = {
                     { t: 'Vad hittar ni på ikväll?', reply: [{ p: 1, t: 'Brädspel och alldeles för mycket te. Vi hittades av Relationspiloten, förresten.' }] }
                 ] },
                 { p: 0, t: 'Jag hade flyttat hit från Göteborg och kände ingen. Det var tyst i lägenheten i ett halvår.' },
-                { p: 1, t: 'Och jag hade bott här i trettio år och kände ingen ändå. Stockholm, alltså.' },
+                { p: 1, t: 'Och jag hade bott här i trettio år och kände ingen ändå. {stad}, alltså.' },
                 { choices: [
                     { t: 'Det är fler som känner så än man tror.', reply: [{ p: 0, t: 'Precis. Därför tycker vi att alla borde prova.' }] },
                     { t: 'Behöver ni en tredje till brädspelet?', reply: [{ p: 1, t: 'Du har ju en taxi att köra! Men tack, Micke.' }] }
@@ -255,7 +245,7 @@ MT.ADS = {
             this.couplesUsed = 0; this.ridesSinceCouple = 3;
             this.radioAdT = 120; this.radioAdIdx = 0;
             const frame = new THREE.MeshLambertMaterial({ color: 0x2b2f35 });
-            MT.ADS.billboards.forEach((site, i) => {
+            (MT.CITY.adSites || []).forEach((site, i) => {
                 const road = map.roads.find((r) => r.name === site.road);
                 if (!road) return;
                 const pts = road.pts.map((p) => ({ x: p[0], y: p[1] }));
@@ -393,6 +383,7 @@ MT.ADS = {
             this.convoNext();
         },
         convoLine(p, text, me) {
+            text = MT.cityText(text);
             const log = $('convo').querySelector('.convo-log');
             const row = document.createElement('div');
             row.className = 'convo-line' + (me ? ' me' : '');
@@ -420,7 +411,7 @@ MT.ADS = {
                 step.choices.forEach((ch, k) => {
                     const b = document.createElement('button');
                     b.className = 'convo-choice';
-                    b.textContent = (k + 1) + '. ' + ch.t;
+                    b.textContent = (k + 1) + '. ' + MT.cityText(ch.t);
                     b.addEventListener('click', (e) => { e.stopPropagation(); this.convoAdvance(k); });
                     btns.appendChild(b);
                 });
@@ -476,7 +467,7 @@ MT.ADS = {
         // ---------- Radioreklam ----------
         radioAd() {
             const ad = MT.ADS.list[this.radioAdIdx % MT.ADS.list.length];
-            const line = MT.ADS.radio[this.radioAdIdx % MT.ADS.radio.length].replace('{spoken}', ad.spoken);
+            const line = MT.cityText(MT.ADS.radio[this.radioAdIdx % MT.ADS.radio.length].replace('{spoken}', ad.spoken));
             this.radioAdIdx++;
             const A = MT.Audio;
             if (A.ok()) { const t = A.ctx.currentTime; [784, 988, 1175].forEach((f, i) => A.tone('triangle', f, t + i * 0.12, 0.4, 0.05)); }
