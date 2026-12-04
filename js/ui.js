@@ -69,6 +69,36 @@
             });
         },
 
+        // ---------- Stadsväljare (startskärm och meny) ----------
+        cityPicker() {
+            const pick = $('city-pick');
+            if (pick) {
+                pick.textContent = '';
+                for (const C of Object.values(MT.CITIES)) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = C.id === MT.CITY.id ? 'on' : '';
+                    b.setAttribute('aria-pressed', C.id === MT.CITY.id ? 'true' : 'false');
+                    const n = document.createElement('b'); n.textContent = C.name;
+                    const t = document.createElement('span'); t.textContent = C.tagline || '';
+                    b.append(n, t);
+                    b.addEventListener('click', () => { if (C.id !== MT.CITY.id) { this.loading('Kör till ' + C.name + '…', 0.05); MT.switchCity(C.id); } });
+                    pick.appendChild(b);
+                }
+            }
+            const seg = $('m-city');
+            if (seg) {
+                seg.textContent = '';
+                for (const C of Object.values(MT.CITIES)) {
+                    const b = document.createElement('button');
+                    b.textContent = C.name;
+                    b.className = C.id === MT.CITY.id ? 'on' : '';
+                    b.addEventListener('click', () => { if (C.id !== MT.CITY.id) { MT.UI.fade('Kör till ' + C.name + '…', true); this.g && this.g.save && this.g.save(); setTimeout(() => MT.switchCity(C.id), 400); } });
+                    seg.appendChild(b);
+                }
+            }
+        },
+
         // ---------- Start / laddning ----------
         loading(text, pct) { $('load-text').textContent = text; $('load-fill').style.width = Math.round(pct * 100) + '%'; },
         ready() { $('loading').classList.add('hidden'); $('start-ready').classList.remove('hidden'); },
@@ -200,7 +230,7 @@
             ctx.beginPath(); ctx.moveTo(0, -11 * dpr); ctx.lineTo(8 * dpr, 9 * dpr); ctx.lineTo(0, 4 * dpr); ctx.lineTo(-8 * dpr, 9 * dpr); ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.restore();
             ctx.fillStyle = '#fff'; ctx.font = `800 ${18 * dpr}px 'Barlow Condensed', Arial, sans-serif`; ctx.textAlign = 'left';
-            ctx.fillText('STOCKHOLM', ox + 10 * dpr, oy + 24 * dpr);
+            ctx.fillText(MT.CITY.title, ox + 10 * dpr, oy + 24 * dpr);
         },
 
         // ---------- HUD ----------
@@ -240,10 +270,11 @@
             if (R && !T && !D) {
                 const kwh = (v) => v.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr/kWh';
                 const done = R.state === 'done';
-                $('trip-phase').textContent = done ? 'Laddracet är klart' : 'Laddracet på 222:an';
+                $('trip-phase').textContent = done ? 'Laddracet är klart' : MT.CITY.chargeRace.title;
                 $('trip-fare').textContent = kwh(st.racePrice);
                 $('trip-title').textContent = done ? 'Du kom ' + ['1:a', '2:a', '3:e', '4:e', '5:e', '6:e', '7:e', '8:e'][R.playerPos - 1] + ' av 8' : 'Placering ' + R.pos + ' av 8';
-                $('trip-sub').textContent = R.state === 'countdown' ? 'Gör dig redo – motorerna surrar…' : done ? 'Stanna vid Supercharger Nacka Forum för racepriset' : 'Mål: Supercharger Nacka Forum';
+                const goal = this.g && this.g.raceCharger ? this.g.raceCharger.name : 'laddaren';
+                $('trip-sub').textContent = R.state === 'countdown' ? 'Gör dig redo – motorerna surrar…' : done ? 'Stanna vid ' + goal + ' för racepriset' : 'Mål: ' + goal;
                 $('trip-dist').textContent = done ? 'Gäller tills du kör iväg' : U.km(Math.max(0, R.total - R.pS));
                 $('trip-eta').textContent = done ? '' : 'Etta får ' + kwh(MT.CFG.chargeRace.prices[0]);
                 $('b-cancel').textContent = 'Lämna kön';
@@ -313,7 +344,8 @@
             const badge = (t, c) => { const b = document.createElement('span'); b.className = 'badge ' + (c || ''); b.textContent = t; badges.appendChild(b); };
             if (o.surge > 1) badge('×' + o.surge.toFixed(1).replace('.', ','));
             if (o.night) badge('Nattaxa', 'night');
-            if (o.dest.kind === 'airport') badge('Arlanda', 'air');
+            if (o.dest.kind === 'airport') badge(MT.CITY.airport.badge || 'Flyg', 'air');
+            if (o.passenger.couple) badge('2 personer', 'night');
             $('offer-pass').textContent = o.passenger.name + ' ' + fmtStars(o.passenger.rating);
             $('offer-pick').textContent = o.pickup.name;
             $('offer-pick-meta').textContent = Math.max(1, Math.round(o.toPickLen / 11 / 60)) + ' min · ' + U.km(o.toPickLen) + ' bort';
@@ -361,7 +393,7 @@
             $('m-voices').checked = A.voices; $('m-touch').checked = !!g.settings.touch; $('m-mute').checked = A.muted;
             document.querySelectorAll('#m-weather button').forEach((b) => b.classList.toggle('on', b.dataset.w === g.S.weatherMode));
             const s = g.S;
-            $('m-stats').textContent = `${s.rides} körningar · ${U.kr(s.earned)} intjänat · ${s.duelsWon} dueller vunna · ${s.arlanda} Arlandaresor`;
+            $('m-stats').textContent = `${s.rides} körningar · ${U.kr(s.earned)} intjänat · ${s.duelsWon} dueller vunna · ${s.arlanda} flygresor`;
         }
     });
 })();

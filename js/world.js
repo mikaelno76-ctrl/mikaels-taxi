@@ -1,5 +1,5 @@
 // ============================================================================
-// WORLD.JS – Bygger 3D-Stockholm: mark, kajer, vatten, gator, broar, hus,
+// WORLD.JS – Bygger 3D-staden: mark, kajer, vatten, gator, broar, hus,
 // träd, gatlyktor, himmel, snö – och styr dag/natt-cykeln
 // ============================================================================
 (function () {
@@ -413,7 +413,7 @@
         return { glowMat, count: lamps.length };
     }
 
-    function buildMooredBoats(grid) {
+    function buildMooredBoats(map) {
         const parts = [];
         const hull = new THREE.BoxGeometry(1, 1, 1);
         const rng = U.rng(9);
@@ -426,9 +426,16 @@
             const cx = Math.cos(-ang) * (house ? 0 : -len * 0.12), cz = Math.sin(-ang) * (house ? 0 : -len * 0.12);
             parts.push({ geo: hull, color: house ? U.pick(rng, ['#c94f3a', '#3f6d8a', '#e2c26a', '#5b7d4a']) : '#f7f7f2', matrix: U.m4(x + cx, WATER_Y + 2.6, y + cz, 0, ang, 0, len * cab, 2.2, w * 0.82) });
         };
-        for (let x = 2330; x < 2760; x += 24) add(x + rng() * 6, 1247 + rng() * 3, Math.PI / 2 + (rng() - 0.5) * 0.1, 10 + rng() * 6, false);
-        for (let x = 1120; x < 1820; x += 34) add(x, 1707 - rng() * 2, 0.01 * (rng() - 0.5), 14 + rng() * 6, true);
-        for (let y = 1380; y < 1600; y += 26) add(2010 + rng() * 2, y, 0.02, 12 + rng() * 5, false);
+        // Rader av båtar längs kajerna (från stadsfilen)
+        for (const row of map.mooredBoats || []) {
+            const [ax, ay] = row.a, [bx, by] = row.b;
+            const L = Math.hypot(bx - ax, by - ay), j = row.jit || [0, 0];
+            for (let s = 0; s < L; s += row.step) {
+                const t = L > 0 ? s / L : 0;
+                add(ax + (bx - ax) * t + rng() * j[0], ay + (by - ay) * t + rng() * j[1], row.ang + (rng() - 0.5) * (row.angJit || 0), row.len[0] + rng() * (row.len[1] - row.len[0]), !!row.house);
+            }
+        }
+        if (!parts.length) return null;
         return new THREE.Mesh(U.mergeColored(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
     }
 
@@ -482,7 +489,8 @@
             const uni = MT.Shaders.uniforms;
             uni.uMapW.value = map.W; uni.uMapH.value = map.H;
 
-            progress('Fyller Mälaren och Saltsjön…'); await U.nextFrame();
+            const texts = MT.CITY.loading || {};
+            progress(texts.water || 'Fyller på vattnet…'); await U.nextFrame();
             const wg = new THREE.PlaneGeometry(14000, 14000, 1, 1); wg.rotateX(-Math.PI / 2);
             const water = new THREE.Mesh(wg, MT.Shaders.water());
             water.position.set(map.W / 2, WATER_Y, map.H / 2);
@@ -495,11 +503,17 @@
 
             progress('Lägger ut holmar och kajer…'); await U.nextFrame();
             const ext = map.land.map((l) => extendPoly(l.pts, map.W, map.H));
-            const holes = map.land.map((l) => (l.name === 'Norra fastlandet' ? map.lakes.map((k) => k.pts) : []));
-            const land = new THREE.Mesh(landGeo(ext, holes, new THREE.Color('#7b7975')), MT.Shaders.ground());
+            // sjöar och åar blir hål i den landmassa de ligger helt inuti
+            const holes = ext.map((pts) => map.lakes.filter((k) => k.pts.every((p) => U.pointInPoly(p[0], p[1], pts))).map((k) => k.pts));
+            const islands = (map.islands || []).map((i) => i.pts);
+            const land = new THREE.Mesh(landGeo(ext.concat(islands), holes, new THREE.Color('#7b7975')), MT.Shaders.ground());
             scene.add(land);
-            const parkCols = { park: new THREE.Color('#557a3e'), forest: new THREE.Color('#3f5631'), field: new THREE.Color('#7d8a52') };
-            const parkGeo = flatGeo(map.parks.map((p) => ({ pts: p.pts, alb: p.forest ? parkCols.forest : p.field ? parkCols.field : parkCols.park, kind: p.forest ? 2 : 1 })), LAND_Y + 0.02);
+            const parkCols = { park: new THREE.Color('#557a3e'), forest: new THREE.Color('#3f5631'), field: new THREE.Color('#7d8a52'), plaza: new THREE.Color('#8a8680') };
+            const parkGeo = flatGeo(map.parks.map((p) => ({
+                pts: p.pts,
+                alb: p.color ? new THREE.Color(p.color) : p.forest ? parkCols.forest : p.field ? parkCols.field : p.plaza ? parkCols.plaza : parkCols.park,
+                kind: p.forest ? 2 : p.plaza ? 0 : 1
+            })), LAND_Y + 0.02);
             const parkMat = MT.Shaders.ground();
             parkMat.polygonOffset = true; parkMat.polygonOffsetFactor = -1; parkMat.polygonOffsetUnits = -1;
             scene.add(new THREE.Mesh(parkGeo, parkMat));
@@ -521,9 +535,10 @@
             progress('Planterar ' + (grid.trees.length + extraT.length).toLocaleString('sv-SE') + ' träd…'); await U.nextFrame();
             buildTrees(scene, grid.trees.concat(extraT), W.culls, opts.winter);
 
-            progress('Bygger Stadshuset, Globen och Kaknästornet…'); await U.nextFrame();
+            progress(texts.landmarks || 'Bygger landmärken…'); await U.nextFrame();
             W.landmarks = MT.Landmarks.build(scene, map);
-            scene.add(buildMooredBoats(grid));
+            const boats = buildMooredBoats(map);
+            if (boats) scene.add(boats);
 
             // Nederbörd
             const N = opts.quality === 'low' ? 2200 : 5000;
