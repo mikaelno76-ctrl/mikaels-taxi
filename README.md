@@ -1,6 +1,6 @@
 # Mickels Taxi – Krutgumman 🚕
 
-Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Eskilstuna – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
+Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
 
 Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller ljudfiler behövs.
 
@@ -8,7 +8,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 
 - **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
 - **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
-- **Välj stad** på startskärmen (Stockholm eller Eskilstuna) eller i menyn under "Stad". Man kan också länka direkt: `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
+- **Välj stad** på startskärmen (Stockholm, Eskilstuna eller Karlstad) eller i menyn under "Stad". Man kan också länka direkt: `index.html#karlstad`, `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
 - **Välj tid och årstid** på startskärmen: morgon, lunch, eftermiddag, kväll eller natt, och vinter, vår, sommar eller höst. När man byter årstid laddas stan om, eftersom träden och snön byggs när sidan laddas.
 - **Välj pass** i Eskilstuna: Vanligt pass eller **Nattkaos vid Pitcher's**.
 
@@ -22,7 +22,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | H | Tuta | Tuta |
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
 | R | flaggknappen | Utmana en rivaltaxi |
-| L | Snabbladda / Ladda (kontaktikonen) | Laddracet (222:an i Stockholm, Folkparksvägen i Eskilstuna) |
+| L | Snabbladda / Ladda (kontaktikonen) | Laddracet (222:an i Stockholm, Folkparksvägen i Eskilstuna, E18 i Karlstad) |
 | K | Kika på reklamen | Slow motion mot närmaste reklamtavla |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
@@ -40,6 +40,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Betyg och dricks:** krockar och förseningar sänker betyget. Fem stjärnor ger dricks, och kommer du fram före utsatt tid får du en tidsbonus.
 - **Batteri:** nio Superchargers (röda prickar på kartan, röda ljuspelare när batteriet går under 35 %). Mätaren visar hur långt det är till närmaste laddare. Nattladdning i Nyckelviken är billigast.
 - **Laddracet på 222:an:** tryck Snabbladda så ställer du upp med sju andra taxibilar på Folkungagatan. Racet går via Danvikstull och Värmdöleden till Supercharger Nacka Forum. Alla får ladda, men placeringen bestämmer elpriset: från 1,50 kr/kWh för en etta till 5,90 för sist in. Det finns sex stolpar och åtta bilar, och knappen pulserar rött när batteriet går under 30 %.
+- **Karlstad (första utkastet):** Klarälven som delar sig vid Sandgrundsudden i västra och östra älvgrenen runt Tingvallaön, Vänern med holmar, Hammarö och Gubbholmen. Stora torget med Fredsmonumentet, Domkyrkan med koppartornet, Rådhuset med de två gjutjärnsörnarna, Stadshotellet med statyn Sola i Kallsta vid älven, Sandgrund Lars Lerin och Värmlands museum med pagodtaket, Östra bron med tolv stenvalv som lyser på kvällen, Karlstad C med ett regionaltåg, Inre hamn med Pråmkanalen, båtar och Löfbergs kaffeskrapa (med kaffedoft som stiger ur taket), Karlstad CCC, Tingvalla isstadion, Wermland Opera, Mariebergsskogen med får och minitåg, Löfbergs Arena, Karlstads universitet, Bergvik, Välsviken och Yttre hamnen med kranar och ett lastfartyg. Båtbussar kör ute på Vänern. Gator: E18, Norra och Östra infarten, Ullebergsleden, Kungsgatan, Tingvallagatan, Drottninggatan, Västra och Östra Torggatan, Västra bron, Klaraborgsbron, Tingvallabron och flera. Lägena bygger på riktiga koordinater, men kartan är förenklad och ihoptryckt, särskilt i ytterkanterna, och några gatunamn är påhittade. Flygresan går västerut på E18 mot Karlstad Airport (495 kr), och laddracet går på E18 från Våxnäs till Supercharger Bergvik.
 - **Nattkaos vid Pitcher's (Eskilstuna):** lördag natt 01:30–03:30 på sju riktiga minuter. Kön utanför Pitcher's på Kriebsensgatan tar aldrig slut, och resorna är korta (ibland bara 300 meter, för fulla människor går inte – de åker). Ungefär var femte kund dyker aldrig upp, och då får man 40 kr i bomkörningsavgift efter en stund. Andra kommer springande i sista sekunden. Ibland står två personer vid bilen som båda säger att de heter Axel. Spelet pausas, appen visar profilbilden eller adressen, och man väljer vem som får åka eller ställer en kontrollfråga. Fel person ger en enstjärnig recension från riktiga Axel. Under resan växer en mätare för illamående om man rycker, bromsar hårt, kör fort eller krockar. Stanna eller öppna falkvingarna (F) för frisk luft. Blir mätaren full kostar saneringen 250 kr. En del kunder byter adress mitt i resan. Efteråt kommer en sammanfattning och en titel, till exempel Axel-detektiven eller Saneringsmästare.
 - **Rivaldueller:** Bolt-ligan, Stockholm Kurir och City V.I.P. Först till målet vinner.
 - **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang.
@@ -58,7 +59,8 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/config.js` | Alla siffror: fart, batteri, priser, start, dimma | vem som helst |
 | `js/cities/stockholm.js` | Stockholm: öar, gator, parker, hållplatser, laddare, färjor, landmärken, repliker | grafik (Claude) |
 | `js/cities/eskilstuna.js` | Eskilstuna: ån, gator, parker, hållplatser, laddare, landmärken, repliker | grafik (Claude) |
-| `js/city.js` | Väljer stad (startskärmen, menyn eller `#eskilstuna` i adressen) | rör sällan |
+| `js/cities/karlstad.js` | Karlstad: älvgrenarna, Vänern, gator, parker, hållplatser, laddare, landmärken, repliker | grafik (Claude) |
+| `js/city.js` | Väljer stad (startskärmen, menyn eller `#karlstad` i adressen) | rör sällan |
 | `js/grid.js` | Rutnät för kollision, hus- och trädplacering | grafik |
 | `js/roadgraph.js` | Vägnätet som graf: GPS-rutter och trafik | grafik |
 | `js/shaders.js` | Fönsterljus, vatten, himmel, vägmarkeringar, snö | grafik (Claude) |
@@ -77,6 +79,8 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
 Tips: repliker och omdömen är bara text (fältet `quotes` i stadsfilen), så där kan man lägga till egna utan att kunna programmera.
+
+**Rätta Karlstads karta:** öppna `js/cities/karlstad.js`. Älven är listorna `MAIN`, `WEST` och `EAST` högst upp (mittlinje och halv bredd i meter). Vänern, Inre hamn, Mariebergsviken och Pråmkanalen finns under `lakes`. Gator, hållplatser och landmärken fungerar som i Eskilstuna.
 
 **Rätta Eskilstunas karta:** öppna `js/cities/eskilstuna.js`. Varje gata är en lista med punkter i meter (x österut, y söderut, kartan är 3 600 × 3 000 m). Ån är listan `RIVER` högst upp, och gatorna längs kajerna (Hamngatan, Strandgatan) följer ån automatiskt. Landmärken flyttas med `x` och `y` i listan `landmarks`.
 
