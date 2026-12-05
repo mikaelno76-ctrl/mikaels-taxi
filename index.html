@@ -23,11 +23,34 @@
         <h1>Mickels Taxi</h1>
         <p class="tag">Krutgumman · svart Model X · 43 000 mil</p>
       </div>
+      <div class="city-pick" id="city-pick" aria-label="Välj stad"></div>
       <div id="loading">
         <div class="load-bar"><div id="load-fill"></div></div>
         <div id="load-text">Startar motorn…</div>
       </div>
       <div id="start-ready" class="hidden">
+        <div class="mode-pick hidden" id="mode-pick" aria-label="Välj pass"></div>
+        <div class="start-sets" id="start-sets">
+          <label id="set-hour">Tid
+            <select id="opt-hour">
+              <option value="7">07:00 · morgon</option>
+              <option value="12">12:00 · lunch</option>
+              <option value="15">15:00 · eftermiddag</option>
+              <option value="19">19:00 · kväll</option>
+              <option value="23">23:00 · natt</option>
+              <option value="2.5">02:30 · mitt i natten</option>
+            </select>
+          </label>
+          <label>Årstid
+            <select id="opt-season">
+              <option value="auto">Som nu</option>
+              <option value="winter">Vinter</option>
+              <option value="spring">Vår</option>
+              <option value="summer">Sommar</option>
+              <option value="autumn">Höst</option>
+            </select>
+          </label>
+        </div>
         <button id="b-start" class="btn-primary">Starta passet</button>
         <div class="start-opts">
           <label>Grafik
@@ -46,7 +69,8 @@
           <div><b>H</b></div><div>Tuta</div>
           <div><b>Enter / N</b></div><div>Acceptera / avböj resa</div>
           <div><b>R</b></div><div>Utmana rivaltaxi</div>
-          <div><b>L</b></div><div>Snabbladda: laddracet på 222:an</div>
+          <div><b>L</b></div><div>Snabbladda: laddrace om billig el</div>
+          <div><b>K</b></div><div>Kika på en reklamtavla</div>
           <div><b>C · M · G · Q</b></div><div>Kamera · karta · garage · radio</div>
         </div>
       </div>
@@ -63,6 +87,7 @@
         <div><span class="lbl">Körningar</span><span id="s-rides" class="val">0</span></div>
         <div><span class="lbl">Mätare</span><span id="s-odo" class="val">43 000 mil</span></div>
       </div>
+      <div id="scen-line" class="hidden"></div>
     </div>
 
     <div id="right">
@@ -83,9 +108,12 @@
       <div id="trip-title">Stureplan</div>
       <div id="trip-sub">Agnes ★ 4,93</div>
       <div class="trip-meta"><span id="trip-dist">1,2 km</span><span id="trip-eta"></span><button id="b-cancel" class="link">Avbryt</button></div>
+      <div id="trip-sick" class="hidden"><span>Illamående</span><i><b></b></i></div>
     </div>
 
     <div id="toasts"></div>
+    <button id="ad-peek" class="hidden" title="Kika på reklamen (K)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>Kika på reklamen</span><kbd>K</kbd></button>
+    <div id="ad-chip" class="hidden"></div>
     <div id="area"></div>
     <div id="countdown"></div>
 
@@ -96,7 +124,7 @@
         <div class="batt"><div class="batt-bar"><div id="batt-fill"></div></div><span id="batt-pct">100 %</span></div>
         <div id="range">≈ 9,5 km kvar</div>
       </div>
-      <button id="b-charge" class="charge-btn" title="Snabbladda – laddracet på 222:an (L)"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Snabbladda</span></button>
+      <button id="b-charge" class="charge-btn" title="Snabbladda – laddrace om billig el (L)"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Snabbladda</span></button>
       <div id="radio-name">Radio av</div>
     </div>
 
@@ -124,6 +152,25 @@
         <button id="b-decline" class="btn-ghost">Avböj</button>
         <button id="b-accept" class="btn-primary">Acceptera</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= Reklam: kort och samtal i baksätet ================= -->
+  <div id="ad-card" class="hidden"><div class="ad-card-in"><div class="ad-body"></div></div></div>
+  <!-- Vem är Axel? (och sammanfattningen efter nattkaoset) -->
+  <div id="dilemma" class="hidden">
+    <div class="convo-card">
+      <div class="convo-head"><span class="convo-kicker"></span><span class="convo-names"></span></div>
+      <div class="convo-log"></div>
+      <div class="convo-btns"></div>
+    </div>
+  </div>
+
+  <div id="convo" class="hidden">
+    <div class="convo-card">
+      <div class="convo-head"><span class="convo-kicker">Samtal i baksätet · spelet är pausat</span><span class="convo-names"></span></div>
+      <div class="convo-log"></div>
+      <div class="convo-btns"></div>
     </div>
   </div>
 
@@ -180,6 +227,7 @@
         <span>Spola tiden</span>
         <div class="seg" id="m-time"><button data-h="8">Morgon</button><button data-h="12.5">Dag</button><button data-h="16.2">Skymning</button><button data-h="22">Natt</button></div>
       </div>
+      <div class="set-row"><span>Stad</span><div class="seg" id="m-city"></div></div>
       <div class="set-row"><span>Kört fast?</span><button id="m-rescue" class="btn-ghost">Flytta bilen till närmaste gata</button></div>
       <div class="set-row"><span>Statistik</span><span id="m-stats" class="muted"></span></div>
       <div class="set-row"><button id="m-reset" class="btn-danger">Börja om från början</button><span id="m-reset-confirm" class="muted"></span></div>
@@ -193,7 +241,9 @@
 <script src="lib/three.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/util.js"></script>
-<script src="js/map.js"></script>
+<script src="js/cities/stockholm.js"></script>
+<script src="js/cities/eskilstuna.js"></script>
+<script src="js/city.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/roadgraph.js"></script>
 <script src="js/shaders.js"></script>
@@ -207,5 +257,7 @@
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script src="js/chargerace.js"></script>
+<script src="js/ads.js"></script>
+<script src="js/scenario.js"></script>
 </body>
 </html>

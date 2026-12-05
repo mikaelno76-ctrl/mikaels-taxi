@@ -69,6 +69,72 @@
             });
         },
 
+        // ---------- Pass, tid och årstid på startskärmen ----------
+        startOptions(g) {
+            const S = g.settings, scen = MT.CITY.scenarios || [];
+            const pick = $('mode-pick');
+            const modes = [{ id: 'normal', title: 'Vanligt pass', blurb: 'Kör när du vill, välj tid och årstid' }].concat(scen);
+            if (!scen.find((x) => x.id === S.mode)) S.mode = 'normal';
+            const draw = () => {
+                pick.textContent = '';
+                for (const m of modes) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = m.id === S.mode ? 'on' : '';
+                    const n = document.createElement('b'); n.textContent = m.title;
+                    const t = document.createElement('span'); t.textContent = m.blurb;
+                    b.append(n, t);
+                    b.addEventListener('click', () => { S.mode = m.id; g.saveSettings(); draw(); });
+                    pick.appendChild(b);
+                }
+                $('set-hour').style.display = S.mode === 'normal' ? '' : 'none';
+            };
+            pick.classList.toggle('hidden', !scen.length);
+            draw();
+            const hour = $('opt-hour');
+            hour.value = S.hour != null && hour.querySelector('option[value="' + S.hour + '"]') ? String(S.hour) : '15';
+            hour.addEventListener('change', () => { S.hour = hour.value; g.saveSettings(); });
+            const season = $('opt-season');
+            season.value = S.season || 'auto';
+            season.addEventListener('change', () => {
+                S.season = season.value; g.saveSettings();
+                // träden och snön byggs när stan laddas, så sidan laddas om
+                this.loading({ winter: 'Det börjar snöa…', spring: 'Knopparna brister…', summer: 'Sommaren kommer…', autumn: 'Löven gulnar…', auto: 'Byter årstid…' }[season.value], 0.05);
+                $('loading').classList.remove('hidden'); $('start-ready').classList.add('hidden');
+                setTimeout(() => location.reload(), 300);
+            });
+        },
+
+        // ---------- Stadsväljare (startskärm och meny) ----------
+        cityPicker() {
+            const pick = $('city-pick');
+            if (pick) {
+                pick.textContent = '';
+                for (const C of Object.values(MT.CITIES)) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = C.id === MT.CITY.id ? 'on' : '';
+                    b.setAttribute('aria-pressed', C.id === MT.CITY.id ? 'true' : 'false');
+                    const n = document.createElement('b'); n.textContent = C.name;
+                    const t = document.createElement('span'); t.textContent = C.tagline || '';
+                    b.append(n, t);
+                    b.addEventListener('click', () => { if (C.id !== MT.CITY.id) { this.loading('Kör till ' + C.name + '…', 0.05); MT.switchCity(C.id); } });
+                    pick.appendChild(b);
+                }
+            }
+            const seg = $('m-city');
+            if (seg) {
+                seg.textContent = '';
+                for (const C of Object.values(MT.CITIES)) {
+                    const b = document.createElement('button');
+                    b.textContent = C.name;
+                    b.className = C.id === MT.CITY.id ? 'on' : '';
+                    b.addEventListener('click', () => { if (C.id !== MT.CITY.id) { MT.UI.fade('Kör till ' + C.name + '…', true); this.g && this.g.save && this.g.save(); setTimeout(() => MT.switchCity(C.id), 400); } });
+                    seg.appendChild(b);
+                }
+            }
+        },
+
         // ---------- Start / laddning ----------
         loading(text, pct) { $('load-text').textContent = text; $('load-fill').style.width = Math.round(pct * 100) + '%'; },
         ready() { $('loading').classList.add('hidden'); $('start-ready').classList.remove('hidden'); },
@@ -200,7 +266,7 @@
             ctx.beginPath(); ctx.moveTo(0, -11 * dpr); ctx.lineTo(8 * dpr, 9 * dpr); ctx.lineTo(0, 4 * dpr); ctx.lineTo(-8 * dpr, 9 * dpr); ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.restore();
             ctx.fillStyle = '#fff'; ctx.font = `800 ${18 * dpr}px 'Barlow Condensed', Arial, sans-serif`; ctx.textAlign = 'left';
-            ctx.fillText('STOCKHOLM', ox + 10 * dpr, oy + 24 * dpr);
+            ctx.fillText(MT.CITY.title, ox + 10 * dpr, oy + 24 * dpr);
         },
 
         // ---------- HUD ----------
@@ -234,16 +300,18 @@
             const el = $('trip');
             const T = st.trip, D = st.duel, R = st.race;
             if (!T && !D && !R) { el.classList.add('hidden'); return; }
+            $('trip-sick').classList.add('hidden');
             el.classList.remove('hidden');
             el.classList.toggle('dest', !!T && T.phase !== 'pickup' && T.phase !== 'boarding');
             el.classList.toggle('duel', !!D || (!!R && !T));
             if (R && !T && !D) {
                 const kwh = (v) => v.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr/kWh';
                 const done = R.state === 'done';
-                $('trip-phase').textContent = done ? 'Laddracet är klart' : 'Laddracet på 222:an';
+                $('trip-phase').textContent = done ? 'Laddracet är klart' : MT.CITY.chargeRace.title;
                 $('trip-fare').textContent = kwh(st.racePrice);
                 $('trip-title').textContent = done ? 'Du kom ' + ['1:a', '2:a', '3:e', '4:e', '5:e', '6:e', '7:e', '8:e'][R.playerPos - 1] + ' av 8' : 'Placering ' + R.pos + ' av 8';
-                $('trip-sub').textContent = R.state === 'countdown' ? 'Gör dig redo – motorerna surrar…' : done ? 'Stanna vid Supercharger Nacka Forum för racepriset' : 'Mål: Supercharger Nacka Forum';
+                const goal = this.g && this.g.raceCharger ? this.g.raceCharger.name : 'laddaren';
+                $('trip-sub').textContent = R.state === 'countdown' ? 'Gör dig redo – motorerna surrar…' : done ? 'Stanna vid ' + goal + ' för racepriset' : 'Mål: ' + goal;
                 $('trip-dist').textContent = done ? 'Gäller tills du kör iväg' : U.km(Math.max(0, R.total - R.pS));
                 $('trip-eta').textContent = done ? '' : 'Etta får ' + kwh(MT.CFG.chargeRace.prices[0]);
                 $('b-cancel').textContent = 'Lämna kön';
@@ -261,8 +329,11 @@
                 $('b-cancel').style.display = '';
                 return;
             }
-            const pick = T.phase === 'pickup' || T.phase === 'boarding';
-            $('trip-phase').textContent = pick ? 'Hämta kund' : T.phase === 'alighting' ? 'Framme!' : 'Kör till';
+            const pick = T.phase === 'pickup' || T.phase === 'boarding' || T.phase === 'waiting';
+            $('trip-phase').textContent = T.phase === 'waiting' ? 'Väntar på kunden…' : pick ? 'Hämta kund' : T.phase === 'alighting' ? 'Framme!' : 'Kör till';
+            const sick = $('trip-sick');
+            sick.classList.toggle('hidden', !(T.sick != null && T.phase === 'riding'));
+            if (T.sick != null) { sick.querySelector('b').style.width = Math.round(Math.min(1, T.sick) * 100) + '%'; sick.classList.toggle('hot', T.sick > 0.6); }
             $('trip-fare').textContent = U.kr(T.fare);
             $('trip-title').textContent = pick ? T.pickup.name : T.dest.name;
             $('trip-sub').textContent = T.passenger.name + ' ' + fmtStars(T.passenger.rating) + (T.surge > 1 ? ' · prishöjning ×' + T.surge.toFixed(1).replace('.', ',') : '');
@@ -313,7 +384,9 @@
             const badge = (t, c) => { const b = document.createElement('span'); b.className = 'badge ' + (c || ''); b.textContent = t; badges.appendChild(b); };
             if (o.surge > 1) badge('×' + o.surge.toFixed(1).replace('.', ','));
             if (o.night) badge('Nattaxa', 'night');
-            if (o.dest.kind === 'airport') badge('Arlanda', 'air');
+            if (o.dest.kind === 'airport') badge(MT.CITY.airport.badge || 'Flyg', 'air');
+            if (o.passenger.couple) badge('2 personer', 'night');
+            if (o.passenger.drunk) badge(o.passenger.drunk > 0.8 ? 'Mycket glad' : 'Berusad', 'drunk');
             $('offer-pass').textContent = o.passenger.name + ' ' + fmtStars(o.passenger.rating);
             $('offer-pick').textContent = o.pickup.name;
             $('offer-pick-meta').textContent = Math.max(1, Math.round(o.toPickLen / 11 / 60)) + ' min · ' + U.km(o.toPickLen) + ' bort';
@@ -361,7 +434,7 @@
             $('m-voices').checked = A.voices; $('m-touch').checked = !!g.settings.touch; $('m-mute').checked = A.muted;
             document.querySelectorAll('#m-weather button').forEach((b) => b.classList.toggle('on', b.dataset.w === g.S.weatherMode));
             const s = g.S;
-            $('m-stats').textContent = `${s.rides} körningar · ${U.kr(s.earned)} intjänat · ${s.duelsWon} dueller vunna · ${s.arlanda} Arlandaresor`;
+            $('m-stats').textContent = `${s.rides} körningar · ${U.kr(s.earned)} intjänat · ${s.duelsWon} dueller vunna · ${s.arlanda} flygresor`;
         }
     });
 })();

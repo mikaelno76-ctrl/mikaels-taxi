@@ -15,6 +15,7 @@
                 const kind = r < 0.42 ? 'sedan' : r < 0.66 ? 'suv' : r < 0.78 ? 'taxi' : r < 0.88 ? 'van' : 'bus';
                 const color = kind === 'taxi' ? U.pick(rng, ['#111317', '#e8e8e8', '#2b2f35']) : kind === 'van' ? U.pick(rng, ['#f2f2f2', '#e8e8e8', '#c9ccd0']) : U.pick(rng, CAR_COLORS);
                 const mesh = MT.Vehicles.makeCar(kind, color);
+                if (kind === 'bus' && MT.Ads) MT.Ads.decorateBus(mesh);
                 scene.add(mesh);
                 T.cars.push({ mesh, kind, L: mesh.userData.L, W: mesh.userData.W, edge: null, dir: 1, s: 0, v: 0, h: 0, x: 0, y: 0, rx: 0, ry: 0, stopT: 0, honkT: 3 + rng() * 5 });
             }
@@ -36,14 +37,15 @@
 
         api: {
             spawn(car, px, py, minD, maxD) {
-                const E = this.graph.edges;
+                // bussar håller sig till breda gator (finns det inga tar de vilken gata som helst)
+                if (!this.wide) this.wide = this.graph.edges.filter((e) => e.w >= 18);
+                const E = car.kind === 'bus' && this.wide.length ? this.wide : this.graph.edges;
                 for (let tries = 0; tries < 60; tries++) {
                     const e = E[Math.floor(this.rng() * E.length)];
-                    if (car.kind === 'bus' && e.w < 18) continue;
                     const s = this.rng() * e.len;
                     const p = U.pointAlong(e.pts, s);
                     const d = Math.hypot(p.x - px, p.y - py);
-                    if ((d < minD || d > maxD) && tries < 55) continue;
+                    if ((d < minD || d > maxD) && tries < 59) continue;
                     car.edge = e; car.dir = this.rng() < 0.5 ? 1 : -1; car.s = car.dir === 1 ? s : e.len - s;
                     car.v = 6 + this.rng() * 5;
                     this.place(car, true);

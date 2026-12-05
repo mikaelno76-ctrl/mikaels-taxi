@@ -1,45 +1,19 @@
 // ============================================================================
-// CHARGERACE.JS – Laddracet på 222:an
-// Tryck på Snabbladda: åtta taxibilar ställer upp på Folkungagatan och racar
-// via Danvikstull och Värmdöleden (väg 222) till Supercharger Nacka Forum.
+// CHARGERACE.JS – Laddracet
+// Tryck på Snabbladda: åtta taxibilar ställer upp och racar till stadens
+// race-laddare. I Stockholm: Folkungagatan → 222:an → Supercharger Nacka Forum.
+// I Eskilstuna: Folkparksvägen → Supercharger Tuna Park.
 // Alla får ladda, men ju bättre placering desto billigare el (kr/kWh).
 // ============================================================================
 (function () {
     const U = MT.util, CFG = MT.CFG;
 
-    const RACERS = [
-        { name: 'Bolt-ligan', color: '#10b981' },
-        { name: 'Stockholm Kurir', color: '#f97316' },
-        { name: 'City V.I.P.', color: '#8b5cf6' },
-        { name: 'Laddkö-Lasse', color: '#e63946' },
-        { name: 'Nattugglan Taxi', color: '#243b6b' },
-        { name: 'Söderekipaget', color: '#f1f1ea' },
-        { name: 'Snabba Svennes Limo', color: '#ff70a6' }
-    ];
+    const RACER_COLORS = ['#10b981', '#f97316', '#8b5cf6', '#e63946', '#243b6b', '#f1f1ea', '#ff70a6'];
+    const RACERS = (MT.CITY.racers || ['Bolt-ligan', 'Kurirtaxi', 'City V.I.P.', 'Laddkö-Lasse', 'Nattugglan Taxi', 'Stadsekipaget', 'Snabba Svennes Limo'])
+        .slice(0, 7).map((name, i) => ({ name, color: RACER_COLORS[i] }));
     const SKILL = [0.92, 0.95, 0.99, 1.02, 1.06, 1.1, 1.14];
 
-    function gantry(scene, x, y, faceAngle, text, bg) {
-        const Y = MT.LAND_Y;
-        const grp = new THREE.Group();
-        grp.position.set(x, Y, y);
-        grp.rotation.y = faceAngle;
-        const tex = U.textTexture(text, { w: 1024, h: 128, bg, color: '#fff', font: '800 64px Barlow, Arial' });
-        const face = new THREE.MeshBasicMaterial({ map: tex });
-        const side = new THREE.MeshLambertMaterial({ color: bg });
-        const sign = new THREE.Mesh(new THREE.BoxGeometry(18, 2.6, 0.3), [side, side, side, side, face, face]);
-        sign.position.y = 8.6;
-        const steel = new THREE.MeshLambertMaterial({ color: '#8a8f94' });
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(26, 0.4, 0.4), steel);
-        beam.position.y = 10.1;
-        grp.add(sign, beam);
-        for (const s of [-1, 1]) {
-            const pole = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.2, 0.4), steel);
-            pole.position.set(s * 13, 5.1, 0);
-            grp.add(pole);
-        }
-        scene.add(grp);
-        return grp;
-    }
+    const gantry = (...a) => MT.Landmarks.gantry(...a);
 
     Object.assign(MT.Game, {
         buildChargeRace() {
@@ -70,11 +44,16 @@
                 this.scene.add(m);
                 return { c, m };
             });
-            // Vägskylt på 222:an och startportal på Folkungagatan
-            const R = map.chargeRace;
-            const a = Math.atan2(2060 - 1962, 3600 - 2980);
-            gantry(this.scene, 3060, 1975, Math.atan2(-Math.cos(a), -Math.sin(a)), '222  VÄRMDÖ · NACKA', '#1f5fbf');
-            this.raceArch = gantry(this.scene, R.start[0] + 86, R.start[1], -Math.PI / 2, 'START · LADDRACET PÅ 222:AN', '#c8202a');
+            // Vägskyltar längs racesträckan och startportal en bit framför startgridden
+            const R = map.chargeRace, C = MT.CITY.chargeRace;
+            for (const sg of C.signs || []) {
+                const [ax, ay, bx, by] = sg.road;
+                gantry(this.scene, sg.x, sg.y, MT.Landmarks.faceFor(bx - ax, by - ay), sg.text, sg.bg || '#1f5fbf');
+            }
+            const r = this.graph.route(R.start[0], R.start[1], this.raceCharger.cx, this.raceCharger.cy);
+            const rp = r ? [{ x: R.start[0], y: R.start[1] }].concat(r.pts) : [{ x: R.start[0], y: R.start[1] }, { x: R.start[0] + 100, y: R.start[1] }];
+            const ap = U.pointAlong(rp, Math.min(86, U.polyLen(rp) * 0.5));
+            this.raceArch = gantry(this.scene, ap.x, ap.y, MT.Landmarks.faceFor(ap.dx, ap.dy), C.arch, '#c8202a');
             this.raceArch.visible = false;
         },
 
@@ -101,7 +80,7 @@
             for (const p of pts) { const q = clean[clean.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) > 0.5) clean.push(p); }
             S.race = { state: 'fade', pts: clean, total: U.polyLen(clean), t: 0, finished: 0, playerPos: 0, pos: 6, pS: 0, pOff: 0, startT: this.time };
             MT.Audio.click();
-            MT.UI.fade('Laddkön på 222:an\nFörst till Supercharger Nacka Forum laddar billigast', true);
+            MT.UI.fade(MT.CITY.chargeRace.fade, true);
             setTimeout(() => this.placeRaceGrid(), 1100);
         },
 
