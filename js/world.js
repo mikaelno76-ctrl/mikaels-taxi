@@ -212,15 +212,16 @@
     }
 
     // ---------- Träd ----------
-    function buildTrees(scene, trees, culls, winter) {
+    function buildTrees(scene, trees, culls, winter, season) {
         const trunk = new THREE.CylinderGeometry(0.22, 0.34, 4.2, 5); trunk.translate(0, 2.1, 0);
         const round = new THREE.IcosahedronGeometry(1, 0); round.scale(3.0, 3.3, 3.0); round.translate(0, 6.3, 0);
         const cone = new THREE.ConeGeometry(2.5, 8.8, 7); cone.translate(0, 7.6, 0);
         const matT = MT.Shaders.tree(true), matC = MT.Shaders.tree(false), matR = MT.Shaders.tree(false, winter);
         const bareGeo = winter ? crossedPlanes(9, 11.5) : null, matB = winter ? MT.Shaders.bare(bareTreeTexture()) : null;
-        const month = new Date().getMonth();
-        const autumn = month >= 8 && month <= 10;
-        const decid = winter ? ['#6e5e55', '#5f5650', '#75645a', '#655a62'] : autumn ? ['#c27a2a', '#d9a02e', '#a8552a', '#7f8a35'] : ['#4f7a35', '#5e8a3a', '#3f6a2e', '#6e9440'];
+        const decid = winter ? ['#6e5e55', '#5f5650', '#75645a', '#655a62']
+            : season === 'autumn' ? ['#c27a2a', '#d9a02e', '#a8552a', '#7f8a35']
+            : season === 'spring' ? ['#7fae4a', '#8cbf55', '#6e9e3f', '#9cc76a', '#7fae4a', '#e7a9c0']
+            : ['#4f7a35', '#5e8a3a', '#3f6a2e', '#6e9440'];
         const conif = ['#24452c', '#2d5233', '#1f3d27'];
         const rng = U.rng(77);
         const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color(), ax = new THREE.Vector3(0, 1, 0);
@@ -533,7 +534,7 @@
             buildBuildings(scene, grid.buildings.concat(lmBoxes, extraB), W.culls);
 
             progress('Planterar ' + (grid.trees.length + extraT.length).toLocaleString('sv-SE') + ' träd…'); await U.nextFrame();
-            buildTrees(scene, grid.trees.concat(extraT), W.culls, opts.winter);
+            buildTrees(scene, grid.trees.concat(extraT), W.culls, opts.winter, opts.season);
 
             progress(texts.landmarks || 'Bygger landmärken…'); await U.nextFrame();
             W.landmarks = MT.Landmarks.build(scene, map);

@@ -29,6 +29,7 @@
         async boot() {
             this.loadSettings();
             MT.UI.cityPicker();
+            MT.UI.startOptions(this);
             document.title = 'Mickels Taxi – ' + MT.CITY.name;
             const q = $('opt-quality');
             q.value = this.settings.quality || 'auto';
@@ -53,10 +54,13 @@
             this.grid = MT.Grid.build(MT.MAP);
             prog('Kopplar ihop gator och korsningar…', 0.18); await U.nextFrame();
             this.graph = MT.RoadGraph.build(MT.MAP.roads);
+            // årstid: vald på startskärmen, annars samma som i verkligheten
             const month = new Date().getMonth();
-            this.winter = month >= 10 || month <= 2;
+            const real = month >= 10 || month <= 2 ? 'winter' : month <= 4 ? 'spring' : month <= 7 ? 'summer' : 'autumn';
+            this.season = ['winter', 'spring', 'summer', 'autumn'].includes(this.settings.season) ? this.settings.season : real;
+            this.winter = this.season === 'winter';
             let step = 0.22;
-            this.world = await MT.World.build(this.scene, this.grid, this.graph, { quality, winter: this.winter }, (t) => { step += 0.09; prog(t, Math.min(0.9, step)); });
+            this.world = await MT.World.build(this.scene, this.grid, this.graph, { quality, winter: this.winter, season: this.season }, (t) => { step += 0.09; prog(t, Math.min(0.9, step)); });
 
             prog('Polerar Krutgumman…', 0.92); await U.nextFrame();
             this.car = MT.Vehicles.makeModelX();
@@ -108,6 +112,9 @@
             this.rng = U.rng((Date.now() % 100000) + 7);
         },
 
+        // vald starttid på startskärmen (15:00 om inget annat valts)
+        startHourPick() { const h = Number(this.settings.hour); return isFinite(h) && h >= 0 && h < 24 ? h : CFG.startHour; },
+
         begin() {
             MT.Audio.voices = $('opt-voices').checked;
             MT.Audio.init();
@@ -122,11 +129,16 @@
             setTimeout(() => { MT.Radio.play(this.radioIdx); }, 1200);
             const d = this.grid.districtAt(this.S.P.x, this.S.P.y);
             this.lastDistrict = d.name;
-            const atStart = Math.hypot(this.S.P.x - MT.CITY.start.pos.x, this.S.P.y - MT.CITY.start.pos.y) < 60;
-            MT.UI.area(atStart ? MT.CITY.start.area : d.name);
-            setTimeout(() => MT.UI.toast(atStart ? MT.CITY.start.toast : 'Passet fortsätter i ' + MT.CITY.name + ' – välkommen tillbaka bakom ratten!'), 1500);
-            if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
+            const sd = this.settings.mode && this.scenarioDef ? this.scenarioDef(this.settings.mode) : null;
+            if (!sd) {
+                const atStart = Math.hypot(this.S.P.x - MT.CITY.start.pos.x, this.S.P.y - MT.CITY.start.pos.y) < 60;
+                MT.UI.area(atStart ? MT.CITY.start.area : d.name);
+                setTimeout(() => MT.UI.toast(atStart ? MT.CITY.start.toast : 'Passet fortsätter i ' + MT.CITY.name + ' – välkommen tillbaka bakom ratten!'), 1500);
+                if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
+            }
+            this.S.hour = this.startHourPick();
             this.refreshSurge();
+            if (sd) this.startScenario(sd.id);
             this.lastHourInt = Math.floor(this.S.hour);
         },
 
@@ -382,7 +394,7 @@
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
             this.realDt = dt;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma;
             if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
@@ -390,10 +402,11 @@
 
         intro(dt) {
             this.camIntroA += dt * 0.035;
-            const I = MT.CITY.start.intro, cx = I.x, cy = I.y, R = I.r;
-            this.camera.position.set(cx + Math.cos(this.camIntroA) * R, 170, cy + Math.sin(this.camIntroA) * R);
-            this.camera.lookAt(cx, 30, cy);
-            this.S.hour = CFG.startHour + 0.0;
+            const sd = this.settings.mode && this.scenarioDef ? this.scenarioDef(this.settings.mode) : null;
+            const I = sd ? { x: sd.bar.x, y: sd.bar.y, r: 260 } : MT.CITY.start.intro, cx = I.x, cy = I.y, R = I.r;
+            this.camera.position.set(cx + Math.cos(this.camIntroA) * R, sd ? 90 : 170, cy + Math.sin(this.camIntroA) * R);
+            this.camera.lookAt(cx, sd ? 10 : 30, cy);
+            this.S.hour = sd ? sd.hour : this.startHourPick();
             this.envUpdate(dt);
             this.world.update(dt, this.camera, this.time);
             this.sea.update(dt, this.S.hour, this.world.env.night, this.S.P);
@@ -407,7 +420,7 @@
         update(dt) {
             const S = this.S, P = S.P;
             // tid
-            S.hour += (dt * CFG.gameMinutesPerSecond) / 60;
+            S.hour += (dt * CFG.gameMinutesPerSecond * (this.clockScale || 1)) / 60;
             if (S.hour >= 24) { S.hour -= 24; S.day++; }
             const hi = Math.floor(S.hour);
             if (hi !== this.lastHourInt) {
@@ -475,7 +488,7 @@
             const targets = [];
             const T = S.trip;
             if (T) {
-                if (T.phase === 'pickup' || T.phase === 'boarding') targets.push({ x: T.pickup.px, y: T.pickup.py, color: '#36d67c' });
+                if (T.phase === 'pickup' || T.phase === 'boarding' || T.phase === 'waiting') targets.push({ x: T.pickup.px, y: T.pickup.py, color: '#36d67c' });
                 else targets.push({ x: T.dest.px, y: T.dest.py, color: '#3ea6ff' });
             }
             if (S.duel) targets.push({ x: S.duel.finish.px, y: S.duel.finish.py, color: '#ff5a3c' });
@@ -629,7 +642,8 @@
                 const target = S.weather === 'snow' ? 1 : this.winter ? 0.6 : 0;
                 S.snowCover += U.clamp(target - S.snowCover, -dt * 0.004, dt * 0.01);
             } else S.snowCover = Math.max(0, S.snowCover - dt * 0.01);
-            S.temp = this.winter ? Math.round(-6 + 5 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2) + (S.weather === 'snow' ? 1 : 0)) : Math.round(10 + 6 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2));
+            const base = { winter: -6, spring: 8, summer: 19, autumn: 7 }[this.season] || 10;
+            S.temp = Math.round(base + 5 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2) + (S.weather === 'snow' && !this.winter ? -base - 1 : S.weather === 'snow' ? 1 : 0));
         },
 
         envUpdate(dt) {
@@ -954,7 +968,8 @@
             const late = T.elapsed > T.eta;
             let stars = 5 - 0.7 * T.collisions - (late ? 0.6 : 0) + st.starBonus;
             stars = Math.round(U.clamp(stars, 1, 5));
-            const tip = stars >= 5 ? T.fare * 0.15 * st.tipMul : stars === 4 ? T.fare * 0.06 * st.tipMul : 0;
+            if (T.starCap) stars = Math.min(stars, T.starCap);
+            const tip = T.noTip ? 0 : stars >= 5 ? T.fare * 0.15 * st.tipMul : stars === 4 ? T.fare * 0.06 * st.tipMul : 0;
             const bonus = late ? 0 : CFG.fare.speedBonus;
             const total = Math.round(T.fare + tip + bonus + st.flat);
             S.money += total; S.earned += total; S.rides++;

@@ -9,6 +9,8 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
 - **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
 - **Välj stad** på startskärmen (Stockholm eller Eskilstuna) eller i menyn under "Stad". Man kan också länka direkt: `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
+- **Välj tid och årstid** på startskärmen: morgon, lunch, eftermiddag, kväll eller natt, och vinter, vår, sommar eller höst. När man byter årstid laddas stan om, eftersom träden och snön byggs när sidan laddas.
+- **Välj pass** i Eskilstuna: Vanligt pass eller **Nattkaos vid Pitcher's**.
 
 ### Kontroller
 
@@ -38,6 +40,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Betyg och dricks:** krockar och förseningar sänker betyget. Fem stjärnor ger dricks, och kommer du fram före utsatt tid får du en tidsbonus.
 - **Batteri:** nio Superchargers (röda prickar på kartan, röda ljuspelare när batteriet går under 35 %). Mätaren visar hur långt det är till närmaste laddare. Nattladdning i Nyckelviken är billigast.
 - **Laddracet på 222:an:** tryck Snabbladda så ställer du upp med sju andra taxibilar på Folkungagatan. Racet går via Danvikstull och Värmdöleden till Supercharger Nacka Forum. Alla får ladda, men placeringen bestämmer elpriset: från 1,50 kr/kWh för en etta till 5,90 för sist in. Det finns sex stolpar och åtta bilar, och knappen pulserar rött när batteriet går under 30 %.
+- **Nattkaos vid Pitcher's (Eskilstuna):** lördag natt 01:30–03:30 på sju riktiga minuter. Kön utanför Pitcher's på Kriebsensgatan tar aldrig slut, och resorna är korta (ibland bara 300 meter, för fulla människor går inte – de åker). Ungefär var femte kund dyker aldrig upp, och då får man 40 kr i bomkörningsavgift efter en stund. Andra kommer springande i sista sekunden. Ibland står två personer vid bilen som båda säger att de heter Axel. Spelet pausas, appen visar profilbilden eller adressen, och man väljer vem som får åka eller ställer en kontrollfråga. Fel person ger en enstjärnig recension från riktiga Axel. Under resan växer en mätare för illamående om man rycker, bromsar hårt, kör fort eller krockar. Stanna eller öppna falkvingarna (F) för frisk luft. Blir mätaren full kostar saneringen 250 kr. En del kunder byter adress mitt i resan. Efteråt kommer en sammanfattning och en titel, till exempel Axel-detektiven eller Saneringsmästare.
 - **Rivaldueller:** Bolt-ligan, Stockholm Kurir och City V.I.P. Först till målet vinner.
 - **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang.
 - **Dag, natt och väder:** ett spelygn är 24 minuter. Det finns snöfall, regn och klart väder, snö på taken och kala vinterträd mellan november och mars.
@@ -70,6 +73,7 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
 | `js/chargerace.js` | Laddracet: startgrid, rival-AI, placering, racepris | logik |
 | `js/ads.js` | Reklam: annonstexter, tavlornas platser, samtalen i baksätet, radiospots | text + logik |
+| `js/scenario.js` | Särskilda pass, just nu Nattkaos vid Pitcher's: kön, utebliva kunder, Vem är Axel?, illamående, sammanfattning | logik (repliker i stadsfilen) |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
 Tips: repliker och omdömen är bara text (fältet `quotes` i stadsfilen), så där kan man lägga till egna utan att kunna programmera.

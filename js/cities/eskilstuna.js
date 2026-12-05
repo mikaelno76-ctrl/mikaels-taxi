@@ -154,6 +154,14 @@ MT.CITIES = MT.CITIES || {};
                 'Där ute finns inga mejl. Bara rådjur och joggare.'
             ],
             park: ['Stadsparken, tack. Det är picknick och jag har glömt filten.'],
+            pub: [
+                "Pitcher's, tack! Det är quiz ikväll och vi har redan bestämt lagnamnet.",
+                "Till Pitcher's. Jag ska sjunga karaoke och ingen kan stoppa mig."
+            ],
+            from_pub: [
+                'Vi var på Pitcher\'s och sjöng karaoke. Jag vann. Tror jag.',
+                'Jag har bara druckit tre öl. Och en pitcher. Det räknas som en.'
+            ],
             hotel: ['Stadshotellet, tack. Jag har konferens och har redan ätit tre kanelbullar.'],
             home: [
                 'Hem, tack. Jag har jobbat tolv timmar och vill bara sova.',
@@ -170,6 +178,40 @@ MT.CITIES = MT.CITIES || {};
                 'Kan du sätta på nattradion? Jag vill känna mig som i en film.'
             ]
         },
+        // ---------- Scenario: Nattkaos vid Pitcher's (se js/scenario.js) ----------
+        scenarios: [{
+            id: 'pitchers',
+            title: "Nattkaos vid Pitcher's",
+            blurb: 'Lördag natt. Fulla kunder, korta resor och två som båda heter Axel.',
+            start: { x: 2835, y: 2042, angle: -Math.PI / 2 },   // Kriebsensgatan, nosen mot Pitcher's
+            hour: 1.5, endHour: 3.5, minutes: 7,                 // 01:30–03:30 på sju riktiga minuter
+            bar: { x: 2862, y: 2008, door: [2858, 1998] },
+            crowd: [[2848, 1992], [2851, 1998], [2848, 2004], [2853, 2008], [2850, 2015], [2858, 2018], [2864, 2021], [2870, 2017],
+                    [2876, 2022], [2857, 2026], [2867, 2028], [2861, 2013], [2874, 2028], [2880, 2016]],
+            pickups: ["Pitcher's", "Pitcher's", "Pitcher's", 'Fristadstorget', 'Kungsgatan', 'Drottninggatan', 'Stadshotellet'],
+            homes: ['Östra Storgatan', 'Idunplan', 'Årby', 'Tegelbruksgatan', 'Tunaforsgatan', 'Väster', 'Fröslunda', 'Lagersberg',
+                    'Köpmangatan, Gamla staden', 'Stadsparken', 'Fors kyrka', 'Eskilstuna C', 'Fristadstorget', 'Kungsgatan', 'Munktellmuseet'],
+            quotes: [
+                'Du är världens bästa chaufför. Jag älskar dig. Inte på det sättet.',
+                'Vi var på Pitcher\'s och sjöng karaoke. Jag vann. Tror jag.',
+                'Jag har bara druckit tre öl. Och en pitcher. Det räknas som en.',
+                'Är det här en Tesla? Den luktar inte bensin. Är det jag som är full?',
+                'Sätt på Kent! De är ju härifrån. Eller är det jag som är härifrån?',
+                'Kör inte för fort nu, för då kommer kebaben tillbaka.',
+                'Jag ska bara hem och sova. Eller äta. Eller sova på en pizza.',
+                'Vet du vad? Eskilstuna är världens bästa stad. Jag har sagt det till alla på Pitcher\'s.',
+                'Får jag öppna de där vingdörrarna? Jag vill flyga hem.',
+                'Jag har tappat min mobil. Nej vänta, jag pratar i den.',
+                'Min kompis sa att jag inte fick åka hem själv. Så nu åker jag med dig. Smart, va?',
+                'Jag är inte full, jag är bara väldigt glad på ett sluddrigt sätt.'
+            ],
+            changes: [
+                'Vänta! Jag bor inte där längre. Kör till {dest} i stället.',
+                'Nej förresten, jag sover hos min syster i natt. Hon bor vid {dest}.',
+                'Oj, fel adress. Det där var min gamla adress. Från 2014. Kör till {dest}.'
+            ]
+        }],
+
         reviews: {
             4: ['Helt okej, lite sladdigt i rondellen.', 'Bra resa, men lite väl mycket schlager.', 'Fyra stjärnor. Femman sparar jag till Gud.'],
             2: ['Jag har aldrig bett så mycket i en bil.', 'Mitt hjärta stannade på Nybron.']
@@ -215,6 +257,7 @@ MT.CITIES = MT.CITIES || {};
                 { name: 'Bälsta allé', w: 12, trees: true, pts: [[1990, 1860], [1990, 2400]] },
                 { name: 'Kungsgatan', w: 13, trees: true, pts: [[2390, 1960], [2700, 1960], [3076, 1960], [3205, 1960]] },
                 { name: 'Drottninggatan', w: 12, pts: [[2390, 2070], [2950, 2070]] },
+                { name: 'Kriebsensgatan', w: 11, pts: [[2835, 1960], [2835, 2070]] },
                 { name: 'Rademachergatan', w: 12, pts: [[2660, 1960], [2652, 1850], [2646, 1720], [2640, 1600]] },
                 { name: 'Järnvägsplan', w: 12, pts: [[2400, 1775], [2646, 1775]] },
                 { name: 'Hamngatan', w: 13, pts: hamngatan },
@@ -295,7 +338,8 @@ MT.CITIES = MT.CITIES || {};
                 { id: 'tunavallen', x: 2088, y: 1957, w: 150, d: 104 },
                 { id: 'parkenzoo', x: 1540, y: 1731, w: 200, d: 170 },
                 { id: 'tunapark', x: 930, y: 2060, w: 180, d: 100 },
-                { id: 'retuna', x: 250, y: 450, w: 120, d: 60 }
+                { id: 'retuna', x: 250, y: 450, w: 120, d: 60 },
+                { id: 'pitchers', x: 2865, y: 2008, w: 40, d: 46 }
             ],
 
             stops: [
@@ -323,7 +367,9 @@ MT.CITIES = MT.CITIES || {};
                 { name: 'Fröslunda', x: 1250, y: 2560, kind: 'home' },
                 { name: 'Väster', x: 1995, y: 2150, kind: 'home' },
                 { name: 'Vilsta naturreservat', x: 2470, y: 2740, kind: 'nature' },
-                { name: 'Lagersberg', x: 1440, y: 780, kind: 'home' }
+                { name: 'Lagersberg', x: 1440, y: 780, kind: 'home' },
+                { name: "Pitcher's", x: 2842, y: 2001, kind: 'pub' },
+                { name: 'Drottninggatan', x: 2780, y: 2078, kind: 'city' }
             ],
 
             // Flygresa: kör österut på E20 till kartkanten
@@ -417,6 +463,9 @@ MT.CITIES = MT.CITIES || {};
                 B(L.x - 18, L.y - 50, 36, 8, 15, '#8fa1b3', '#3b3f45', 1);
                 L = byId('retuna');
                 B(L.x - 60, L.y - 30, 120, 60, 9, '#b7c2a4', '#3e4248', 3);
+                // Pitcher's – puben på Kriebsensgatan
+                L = byId('pitchers');
+                B(L.x - 5, L.y - 23, 25, 26, 11, '#2e3b2f', '#33302d', 0);
             },
 
             build({ scene, map, byId, Y, lam, add, gold, nightMats, anim, U }) {
@@ -731,6 +780,35 @@ MT.CITIES = MT.CITIES || {};
                 sign('TUNA PARK', L.x, Y + 11, L.y - 54.2, 0, 24, 3.2, '#0f4c81');
                 L = byId('retuna');
                 sign('ReTuna  ÅTERBRUKSGALLERIA', L.x, Y + 7.5, L.y + 30.2, 0, 30, 2.4, '#2e7d32');
+
+                // ---- Pitcher's: skylt, varma fönster och terrassvärmare ----
+                L = byId('pitchers');
+                {
+                    const fx = L.x - 5.2, mx = L.x + 7.5, cz = L.y - 10, sz = L.y + 3.2;
+                    sign("PITCHER'S", fx, Y + 5.6, cz, Math.PI / 2, 12, 1.8, '#1f2a20', '#f3c14b');
+                    sign("PITCHER'S", mx, Y + 6.2, sz, 0, 14, 2.1, '#1f2a20', '#f3c14b');
+                    sign("PITCHER'S", mx, Y + 13.4, L.y - 10, Math.PI / 2, 16, 2.6, '#1f2a20', '#f3c14b');
+                    const warm = lam('#3a2412', '#ffb35c');
+                    for (const dz of [-10, -5, 5, 9]) add(new THREE.BoxGeometry(0.2, 2.2, 3.2), warm, fx - 0.05, Y + 1.8, cz + dz);
+                    for (const dx of [-8, -3, 3, 8]) add(new THREE.BoxGeometry(3.2, 2.2, 0.2), warm, mx + dx, Y + 1.8, sz + 0.05);
+                    add(new THREE.BoxGeometry(0.2, 2.6, 2.2), lam('#2a1a10', '#ffcf8a'), fx - 0.05, Y + 1.3, cz);
+                    add(new THREE.BoxGeometry(0.9, 0.12, 8), lam('#4a2a18'), fx - 0.7, Y + 3.1, cz);
+                    // uteservering med räcke och terrassvärmare
+                    const rail = lam('#3b2a1c');
+                    add(new THREE.BoxGeometry(30, 1, 0.15), rail, L.x + 3, Y + 0.5, L.y + 22);
+                    add(new THREE.BoxGeometry(0.15, 1, 18), rail, L.x + 18.5, Y + 0.5, L.y + 13);
+                    const heatPos = [];
+                    for (const [hx, hz] of [[-2, 10], [10, 10], [-2, 19], [10, 19]]) {
+                        add(new THREE.CylinderGeometry(0.08, 0.2, 2.3, 6), lam('#6a6f75'), L.x + hx, Y + 1.15, L.y + hz);
+                        add(new THREE.CylinderGeometry(0.55, 0.2, 0.25, 10), lam('#3a2412', '#ff7a2a'), L.x + hx, Y + 2.4, L.y + hz);
+                        heatPos.push(L.x + hx, Y + 2.3, L.y + hz);
+                    }
+                    const hg = new THREE.BufferGeometry();
+                    hg.setAttribute('position', new THREE.Float32BufferAttribute(heatPos, 3));
+                    const hm = new THREE.PointsMaterial({ size: 5, color: 0xff8a3a, map: U.glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+                    const hp = new THREE.Points(hg, hm); hp.frustumCulled = false; scene.add(hp);
+                    anim.push({ night: (n) => (hm.opacity = 0.25 + n * 0.75) });
+                }
             }
         }
     };

@@ -29,6 +29,28 @@
         <div id="load-text">Startar motorn…</div>
       </div>
       <div id="start-ready" class="hidden">
+        <div class="mode-pick hidden" id="mode-pick" aria-label="Välj pass"></div>
+        <div class="start-sets" id="start-sets">
+          <label id="set-hour">Tid
+            <select id="opt-hour">
+              <option value="7">07:00 · morgon</option>
+              <option value="12">12:00 · lunch</option>
+              <option value="15">15:00 · eftermiddag</option>
+              <option value="19">19:00 · kväll</option>
+              <option value="23">23:00 · natt</option>
+              <option value="2.5">02:30 · mitt i natten</option>
+            </select>
+          </label>
+          <label>Årstid
+            <select id="opt-season">
+              <option value="auto">Som nu</option>
+              <option value="winter">Vinter</option>
+              <option value="spring">Vår</option>
+              <option value="summer">Sommar</option>
+              <option value="autumn">Höst</option>
+            </select>
+          </label>
+        </div>
         <button id="b-start" class="btn-primary">Starta passet</button>
         <div class="start-opts">
           <label>Grafik
@@ -65,6 +87,7 @@
         <div><span class="lbl">Körningar</span><span id="s-rides" class="val">0</span></div>
         <div><span class="lbl">Mätare</span><span id="s-odo" class="val">43 000 mil</span></div>
       </div>
+      <div id="scen-line" class="hidden"></div>
     </div>
 
     <div id="right">
@@ -85,6 +108,7 @@
       <div id="trip-title">Stureplan</div>
       <div id="trip-sub">Agnes ★ 4,93</div>
       <div class="trip-meta"><span id="trip-dist">1,2 km</span><span id="trip-eta"></span><button id="b-cancel" class="link">Avbryt</button></div>
+      <div id="trip-sick" class="hidden"><span>Illamående</span><i><b></b></i></div>
     </div>
 
     <div id="toasts"></div>
@@ -133,6 +157,15 @@
 
   <!-- ================= Reklam: kort och samtal i baksätet ================= -->
   <div id="ad-card" class="hidden"><div class="ad-card-in"><div class="ad-body"></div></div></div>
+  <!-- Vem är Axel? (och sammanfattningen efter nattkaoset) -->
+  <div id="dilemma" class="hidden">
+    <div class="convo-card">
+      <div class="convo-head"><span class="convo-kicker"></span><span class="convo-names"></span></div>
+      <div class="convo-log"></div>
+      <div class="convo-btns"></div>
+    </div>
+  </div>
+
   <div id="convo" class="hidden">
     <div class="convo-card">
       <div class="convo-head"><span class="convo-kicker">Samtal i baksätet · spelet är pausat</span><span class="convo-names"></span></div>
@@ -225,5 +258,6 @@
 <script src="js/game.js"></script>
 <script src="js/chargerace.js"></script>
 <script src="js/ads.js"></script>
+<script src="js/scenario.js"></script>
 </body>
 </html>

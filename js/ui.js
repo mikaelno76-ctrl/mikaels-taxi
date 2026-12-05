@@ -69,6 +69,42 @@
             });
         },
 
+        // ---------- Pass, tid och årstid på startskärmen ----------
+        startOptions(g) {
+            const S = g.settings, scen = MT.CITY.scenarios || [];
+            const pick = $('mode-pick');
+            const modes = [{ id: 'normal', title: 'Vanligt pass', blurb: 'Kör när du vill, välj tid och årstid' }].concat(scen);
+            if (!scen.find((x) => x.id === S.mode)) S.mode = 'normal';
+            const draw = () => {
+                pick.textContent = '';
+                for (const m of modes) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = m.id === S.mode ? 'on' : '';
+                    const n = document.createElement('b'); n.textContent = m.title;
+                    const t = document.createElement('span'); t.textContent = m.blurb;
+                    b.append(n, t);
+                    b.addEventListener('click', () => { S.mode = m.id; g.saveSettings(); draw(); });
+                    pick.appendChild(b);
+                }
+                $('set-hour').style.display = S.mode === 'normal' ? '' : 'none';
+            };
+            pick.classList.toggle('hidden', !scen.length);
+            draw();
+            const hour = $('opt-hour');
+            hour.value = S.hour != null && hour.querySelector('option[value="' + S.hour + '"]') ? String(S.hour) : '15';
+            hour.addEventListener('change', () => { S.hour = hour.value; g.saveSettings(); });
+            const season = $('opt-season');
+            season.value = S.season || 'auto';
+            season.addEventListener('change', () => {
+                S.season = season.value; g.saveSettings();
+                // träden och snön byggs när stan laddas, så sidan laddas om
+                this.loading({ winter: 'Det börjar snöa…', spring: 'Knopparna brister…', summer: 'Sommaren kommer…', autumn: 'Löven gulnar…', auto: 'Byter årstid…' }[season.value], 0.05);
+                $('loading').classList.remove('hidden'); $('start-ready').classList.add('hidden');
+                setTimeout(() => location.reload(), 300);
+            });
+        },
+
         // ---------- Stadsväljare (startskärm och meny) ----------
         cityPicker() {
             const pick = $('city-pick');
@@ -264,6 +300,7 @@
             const el = $('trip');
             const T = st.trip, D = st.duel, R = st.race;
             if (!T && !D && !R) { el.classList.add('hidden'); return; }
+            $('trip-sick').classList.add('hidden');
             el.classList.remove('hidden');
             el.classList.toggle('dest', !!T && T.phase !== 'pickup' && T.phase !== 'boarding');
             el.classList.toggle('duel', !!D || (!!R && !T));
@@ -292,8 +329,11 @@
                 $('b-cancel').style.display = '';
                 return;
             }
-            const pick = T.phase === 'pickup' || T.phase === 'boarding';
-            $('trip-phase').textContent = pick ? 'Hämta kund' : T.phase === 'alighting' ? 'Framme!' : 'Kör till';
+            const pick = T.phase === 'pickup' || T.phase === 'boarding' || T.phase === 'waiting';
+            $('trip-phase').textContent = T.phase === 'waiting' ? 'Väntar på kunden…' : pick ? 'Hämta kund' : T.phase === 'alighting' ? 'Framme!' : 'Kör till';
+            const sick = $('trip-sick');
+            sick.classList.toggle('hidden', !(T.sick != null && T.phase === 'riding'));
+            if (T.sick != null) { sick.querySelector('b').style.width = Math.round(Math.min(1, T.sick) * 100) + '%'; sick.classList.toggle('hot', T.sick > 0.6); }
             $('trip-fare').textContent = U.kr(T.fare);
             $('trip-title').textContent = pick ? T.pickup.name : T.dest.name;
             $('trip-sub').textContent = T.passenger.name + ' ' + fmtStars(T.passenger.rating) + (T.surge > 1 ? ' · prishöjning ×' + T.surge.toFixed(1).replace('.', ',') : '');
@@ -346,6 +386,7 @@
             if (o.night) badge('Nattaxa', 'night');
             if (o.dest.kind === 'airport') badge(MT.CITY.airport.badge || 'Flyg', 'air');
             if (o.passenger.couple) badge('2 personer', 'night');
+            if (o.passenger.drunk) badge(o.passenger.drunk > 0.8 ? 'Mycket glad' : 'Berusad', 'drunk');
             $('offer-pass').textContent = o.passenger.name + ' ' + fmtStars(o.passenger.rating);
             $('offer-pick').textContent = o.pickup.name;
             $('offer-pick-meta').textContent = Math.max(1, Math.round(o.toPickLen / 11 / 60)) + ' min · ' + U.km(o.toPickLen) + ' bort';
