@@ -1,0 +1,35 @@
+name: Build Taxi Street Capture APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [street-capture]
+    paths:
+      - 'street-capture/**'
+      - '.github/workflows/street-capture.yml'
+  pull_request:
+    paths:
+      - 'street-capture/**'
+      - '.github/workflows/street-capture.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug APK
+        working-directory: street-capture
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Taxi-Street-Capture-debug
+          path: street-capture/app/build/outputs/apk/debug/app-debug.apk
