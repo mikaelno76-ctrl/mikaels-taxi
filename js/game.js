@@ -30,7 +30,7 @@
             this.loadSettings();
             MT.UI.cityPicker();
             MT.UI.startOptions(this);
-            document.title = 'Mickels Taxi – ' + MT.CITY.name;
+            document.title = 'Mikaels Taxi – ' + MT.CITY.name;
             const q = $('opt-quality');
             q.value = this.settings.quality || 'auto';
             $('opt-voices').checked = MT.Audio.voices;
@@ -140,6 +140,7 @@
             this.refreshSurge();
             if (sd) this.startScenario(sd.id);
             this.lastHourInt = Math.floor(this.S.hour);
+            if (window.Tratt) Tratt.steg('start');
         },
 
         resize() {
@@ -155,6 +156,7 @@
             const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' };
             addEventListener('keydown', (e) => {
                 if (!this.started) return;
+                if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
                 if (map[e.code]) { this.input[map[e.code]] = true; e.preventDefault(); }
                 if (e.repeat) return;
                 switch (e.code) {
@@ -168,7 +170,7 @@
                     case 'KeyQ': this.cycleRadio(); break;
                     case 'Enter': case 'KeyY': this.acceptOffer(); break;
                     case 'KeyN': this.declineOffer(); break;
-                    case 'Escape': if (this.modalOpen()) this.closeModals(); else this.openMenu(); break;
+                    case 'Escape': if (MT.Feedback && MT.Feedback.open) MT.Feedback.skip(); else if (this.modalOpen()) this.closeModals(); else this.openMenu(); break;
                 }
             });
             addEventListener('keyup', (e) => {
@@ -394,7 +396,7 @@
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
             this.realDt = dt;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma || !!(MT.Feedback && MT.Feedback.open);
             if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
@@ -906,6 +908,7 @@
                 this.passenger.userData.arm.rotation.z = Math.sin(this.time * 8) * 0.3;
                 if (d < 20 && sp < 2.5) {
                     T.phase = 'boarding'; T.t = 0;
+                    if (window.Tratt) Tratt.steg('kund_1');
                     P.lock = 3.2;
                     this.doorsTarget = 1; MT.Audio.wings(true);
                     T.from = this.passenger.position.clone();
@@ -986,6 +989,14 @@
             MT.UI.toast(parts.join(' · '), '', 4);
             MT.Audio.say(MT.PASSENGERS.thanks[Math.floor(this.rng() * MT.PASSENGERS.thanks.length)], { voice: T.passenger.voice, pitch: T.passenger.pitch });
             this.save();
+            // Anonym statistik: hur många körningar man hinner den här gången
+            this.sessionRides = (this.sessionRides || 0) + 1;
+            if (window.Tratt) {
+                Tratt.steg('lamning_1');
+                if (this.sessionRides >= 3) Tratt.steg('lamning_3');
+                if (this.sessionRides >= 10) Tratt.steg('lamning_10');
+            }
+            if (MT.Feedback) MT.Feedback.afterRide(stars, T.passenger);
         },
 
         arlanda() {

@@ -1,4 +1,4 @@
-# Mickels Taxi – Krutgumman 🚕
+# Mikaels Taxi – Krutgumman 🚕
 
 Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
 
