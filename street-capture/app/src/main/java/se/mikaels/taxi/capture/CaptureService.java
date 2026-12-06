@@ -1,91 +1,579 @@
 package se.mikaels.taxi.capture;
+
 import android.Manifest;
-import android.app.*;
-import android.content.*;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ContentValues;
+import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.hardware.*;
-import android.location.*;
-import android.os.*;
+import android.content.res.ColorStateList;
+import android.graphics.PixelFormat;
+import android.hardware.GeomagneticField;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
-import android.view.*;
-import android.widget.*;
-import androidx.lifecycle.LifecycleService;
-import androidx.camera.core.*;
-import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.camera.core.resolutionselector.*;
-import androidx.exifinterface.media.ExifInterface;
-import com.google.common.util.concurrent.ListenableFuture;
-import java.io.*;
-import java.util.*;
+import android.util.Size;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
 
-public class CaptureService extends LifecycleService implements SensorEventListener,LocationListener {
- private final Handler h=new Handler(Looper.getMainLooper());
- private WindowManager wm; private Button overlay; private WindowManager.LayoutParams params;
- private ImageCapture camera; private ProcessCameraProvider provider;
- private LocationManager lm; private SensorManager sm;
- private Location fix; private float[] rotation; private long sensorTime;
- private boolean running=false,busy=false,front=false,ready=false,alive=true;
- private int count=0,interval=10; private String message="Redo"; private long generation=0;
- private final Runnable tick=new Runnable(){public void run(){if(!running)return;capture();h.postDelayed(this,interval*1000L);}};
- @Override public void onCreate(){super.onCreate();wm=(WindowManager)getSystemService(WINDOW_SERVICE);lm=(LocationManager)getSystemService(LOCATION_SERVICE);sm=(SensorManager)getSystemService(SENSOR_SERVICE);}
- @Override public int onStartCommand(Intent intent,int flags,int id){super.onStartCommand(intent,flags,id);
- if(intent==null||"STOP".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
- if("TOGGLE".equals(intent.getAction())){toggle();return START_NOT_STICKY;}
- if("INTERVAL".equals(intent.getAction())){interval=Math.max(5,Math.min(60,intent.getIntExtra("seconds",10)));if(running){h.removeCallbacks(tick);h.postDelayed(tick,interval*1000L);}refresh();return START_NOT_STICKY;}
- try{startForeground(42,notification());}catch(Exception e){stopSelf();return START_NOT_STICKY;}
- pause();front=intent.getBooleanExtra("front",false);interval=Math.max(5,Math.min(60,intent.getIntExtra("seconds",10)));
- if(!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
- try{if(overlay==null)makeOverlay();}catch(Exception e){stopSelf();return START_NOT_STICKY;}
- try{lm.removeUpdates(this);if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0,this);if(lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,2000,0,this);}catch(Exception e){message="GPS-fel";}
- Sensor sensor=sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);if(sensor!=null)sm.registerListener(this,sensor,SensorManager.SENSOR_DELAY_UI);
- ListenableFuture<ProcessCameraProvider> f=ProcessCameraProvider.getInstance(this);
- f.addListener(()->{try{if(!alive)return;provider=f.get();ready=true;message="Redo";refresh();}catch(Exception e){message="Kamerafel";refresh();}},getMainExecutor());
- return START_NOT_STICKY;}
- private Notification notification(){NotificationManager n=getSystemService(NotificationManager.class);n.createNotificationChannel(new NotificationChannel("capture","Taxi Street Capture",NotificationManager.IMPORTANCE_LOW));
- PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
- PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE);
- return new Notification.Builder(this,"capture").setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("Taxi Street Capture").setContentText("Kameraläge redo – använd flytande knapp").setContentIntent(open).setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Avsluta",stop).build();}
- private void makeOverlay(){overlay=new Button(this);overlay.setTextColor(0xffffffff);overlay.setAllCaps(false);overlay.setTextSize(14);
- params=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
- params.gravity=Gravity.TOP|Gravity.LEFT;params.x=20;params.y=240;wm.addView(overlay,params);
- overlay.setOnClickListener(v->toggle());
- overlay.setOnTouchListener(new View.OnTouchListener(){float x,y;int sx,sy;boolean drag;public boolean onTouch(View v,android.view.MotionEvent e){switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:x=e.getRawX();y=e.getRawY();sx=params.x;sy=params.y;drag=false;return true;case MotionEvent.ACTION_MOVE:float dx=e.getRawX()-x,dy=e.getRawY()-y;if(Math.abs(dx)+Math.abs(dy)>12)drag=true;if(drag){params.x=Math.max(0,sx+(int)dx);params.y=Math.max(0,sy+(int)dy);wm.updateViewLayout(overlay,params);}return true;case MotionEvent.ACTION_UP:if(!drag)v.performClick();return true;default:return true;}}});refresh();}
- private void toggle(){if(running){pause();return;}if(!ready||busy){message="Vänta på kamera";refresh();return;}
- try{CameraSelector selector=front?CameraSelector.DEFAULT_FRONT_CAMERA:CameraSelector.DEFAULT_BACK_CAMERA;
- if(!provider.hasCamera(selector))throw new IllegalStateException("Kamera saknas");
- ResolutionSelector rs=new ResolutionSelector.Builder().setResolutionStrategy(new ResolutionStrategy(new android.util.Size(1280,720),ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build();
- camera=new ImageCapture.Builder().setResolutionSelector(rs).setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).setJpegQuality(75).build();
- provider.bindToLifecycle(this,selector,camera);running=true;generation++;message="Insamling aktiv";h.post(tick);refresh();
- }catch(Exception e){pause();message="Kamerafel: "+e.getMessage();refresh();}}
- private void pause(){running=false;generation++;h.removeCallbacks(tick);if(provider!=null)provider.unbindAll();camera=null;message="Pausad";refresh();}
- @Override public void onDestroy(){alive=false;pause();lm.removeUpdates(this);sm.unregisterListener(this);if(overlay!=null){wm.removeView(overlay);overlay=null;}stopForeground(true);super.onDestroy();}
- private boolean fresh(){return fix!=null && SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos()<15000000000L;}
- private Double heading(Location l){if(rotation==null||SystemClock.elapsedRealtime()-sensorTime>5000)return null;
- float[] r=new float[9];SensorManager.getRotationMatrixFromVector(r,rotation);
- double east=r[2]*(front?1:-1), north=r[5]*(front?1:-1);
- if(Math.hypot(east,north)<0.15)return null;
- double magnetic=Math.toDegrees(Math.atan2(east,north));
- GeomagneticField field=new GeomagneticField((float)l.getLatitude(),(float)l.getLongitude(),(float)l.getAltitude(),System.currentTimeMillis());
- return (magnetic+field.getDeclination()+360)%360;}
- private String direction(double d){return new String[]{"N","NO","O","SO","S","SV","V","NV"}[(int)Math.round(d/45)%8];}
- private void refresh(){if(overlay==null)return;Double d=fresh()?heading(fix):null;overlay.setText((running?"PÅ":"AV")+" · "+count+" · "+interval+"s"+(running&&d==null?" · GPS/kompass?":""));overlay.setBackgroundTintList(android.content.res.ColorStateList.valueOf(running?0xff16743a:0xff555e68));overlay.setContentDescription(message);}
- @Override public void onLocationChanged(Location l){if(fix==null||l.getElapsedRealtimeNanos()>fix.getElapsedRealtimeNanos()&&(l.getAccuracy()<=fix.getAccuracy()*2||!fresh()))fix=new Location(l);refresh();}
- @Override public void onAccuracyChanged(Sensor s,int a){}
- @Override public void onSensorChanged(SensorEvent e){rotation=e.values.clone();sensorTime=SystemClock.elapsedRealtime();}
- private void capture(){if(busy||camera==null)return;if(!fresh()||heading(fix)==null){message="Hoppar över: GPS eller riktning saknas";refresh();return;}
- final Location l=new Location(fix);final double d=heading(l);final long time=System.currentTimeMillis(), token=generation;final boolean wasFront=front;
- final String name="taxi_"+time+".jpg"; final File tmp=new File(getCacheDir(),name);busy=true;
- camera.setTargetRotation(wm.getDefaultDisplay().getRotation());
- camera.takePicture(new ImageCapture.OutputFileOptions.Builder(tmp).build(),getMainExecutor(),new ImageCapture.OnImageSavedCallback(){
- public void onError(ImageCaptureException e){busy=false;tmp.delete();pause();message="Fotofel: "+e.getMessage();refresh();}
- public void onImageSaved(ImageCapture.OutputFileResults result){try{if(token!=generation)return;
- ExifInterface ex=new ExifInterface(tmp);ex.setGpsInfo(l);ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF,"T");ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION,Math.round(d*100)+"/100");ex.setAttribute(ExifInterface.TAG_USER_COMMENT,"utc_ms="+time+";camera="+(wasFront?"front":"back")+";accuracy_m="+l.getAccuracy());ex.saveAttributes();
- if(Build.VERSION.SDK_INT>=29){ContentValues cv=new ContentValues();cv.put(MediaStore.Images.Media.DISPLAY_NAME,name);cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TaxiStreetCapture");cv.put(MediaStore.Images.Media.IS_PENDING,1);
- android.net.Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);if(uri==null)throw new IOException("Kunde inte skapa bild");
- try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException("Ingen utström");byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}cv.clear();cv.put(MediaStore.Images.Media.IS_PENDING,0);getContentResolver().update(uri,cv,null,null);}catch(Exception e){getContentResolver().delete(uri,null,null);throw e;}
- }else{File dir=getExternalFilesDir(Environment.DIRECTORY_PICTURES);if(dir==null||!tmp.renameTo(new File(dir,name)))throw new IOException("Kunde inte spara");}
- count++;message="Bild sparad";
- }catch(Exception e){pause();message="Sparfel: "+e.getMessage();}finally{tmp.delete();busy=false;refresh();}}
- });}
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.exifinterface.media.ExifInterface;
+import androidx.lifecycle.LifecycleService;
+
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.concurrent.Executor;
+
+/**
+ * Fotar gatan med bakkameran var N:e meter medan bilen rullar.
+ *
+ * - Startar insamlingen automatiskt när kameraläget aktiveras: ingen knapptryckning under körning.
+ * - Står bilen still tas inga bilder (avståndet ändras inte), och efter en minut vilar kameran.
+ * - Riktning: GPS-färdriktning när bilen rör sig, kompass som reserv vid låg fart.
+ * - Allt sparas lokalt. Ingen nätverksåtkomst.
+ * - Fungerar från Android 8 (minSdk 26).
+ */
+public class CaptureService extends LifecycleService implements SensorEventListener, LocationListener {
+
+    static final String ACTION_STOP = "STOP";
+    static final String ACTION_TOGGLE = "TOGGLE";
+    static final String ACTION_SETTINGS = "SETTINGS";
+    static final String EXTRA_METERS = "meters";
+
+    private static final long TICK_MS = 1000;
+    private static final long MIN_GAP_MS = 2000;          // minst två sekunder mellan bilder
+    private static final float MAX_ACCURACY_M = 30f;      // sämre GPS än så hoppas över
+    private static final float GPS_HEADING_SPEED = 3f;    // m/s, ungefär 11 km/h
+    private static final long SLEEP_AFTER_MS = 60000;     // kameran vilar efter en minut stillastående
+    private static final long WARMUP_MS = 1500;           // kameran får vakna innan första bilden
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Executor main = handler::post;          // fungerar även före Android 9
+
+    private WindowManager wm;
+    private Button overlay;
+    private WindowManager.LayoutParams params;
+    private LocationManager lm;
+    private SensorManager sm;
+    private ProcessCameraProvider provider;
+    private ImageCapture camera;
+
+    private Location fix;
+    private Location lastShot;
+    private long lastShotAt;
+    private long lastMoveAt;
+    private long cameraReadyAt;
+    private float[] rotation;
+    private long sensorTime;
+    private String headingSource = "kompass";
+
+    private boolean running;
+    private boolean busy;
+    private boolean alive = true;
+    private boolean sensorsOn;
+    private int count;
+    private int meters = 25;
+    private long generation;
+    private String status = "Startar";
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!alive) return;
+            step();
+            handler.postDelayed(this, TICK_MS);
+        }
+    };
+
+    static int clampMeters(int m) {
+        return Math.max(10, Math.min(100, m));
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        super.onStartCommand(intent, flags, startId);
+        String action = intent == null ? ACTION_STOP : intent.getAction();
+
+        if (ACTION_STOP.equals(action)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_TOGGLE.equals(action)) {
+            toggle();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_SETTINGS.equals(action)) {
+            meters = clampMeters(intent.getIntExtra(EXTRA_METERS, meters));
+            refresh();
+            return START_NOT_STICKY;
+        }
+
+        try {
+            startForeground(42, notification());
+        } catch (Exception e) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        meters = clampMeters(intent.getIntExtra(EXTRA_METERS, 25));
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (overlay == null) {
+            try {
+                makeOverlay();
+            } catch (Exception e) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
+        if (!sensorsOn) startSensors();
+        lastMoveAt = SystemClock.elapsedRealtime();
+        if (provider == null) loadCamera();
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+        return START_NOT_STICKY;
+    }
+
+    // ------------------------------------------------------------------ uppstart
+
+    private void startSensors() {
+        sensorsOn = true;
+        try {
+            lm.removeUpdates(this);
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000, 0, this, Looper.getMainLooper());
+                }
+            }
+        } catch (Exception e) {
+            status = "GPS-fel";
+        }
+        sm.unregisterListener(this);
+        Sensor sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (sensor != null) sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI);
+    }
+
+    private void loadCamera() {
+        final ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
+        future.addListener(() -> {
+            try {
+                if (!alive) return;
+                provider = future.get();
+                running = true;              // insamlingen startar direkt
+                generation++;
+                status = "Insamling på";
+            } catch (Exception e) {
+                status = "Kamerafel";
+            }
+            refresh();
+        }, main);
+    }
+
+    private Notification notification() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("capture", "Taxi Street Capture", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open = PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, CaptureService.class).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, "capture")
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setContentTitle("Taxi Street Capture")
+                .setContentText("Fotar gatan medan du kör. Inget skickas någonstans.")
+                .setContentIntent(open)
+                .setOngoing(true)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Avsluta", stop)
+                .build();
+    }
+
+    private void makeOverlay() {
+        overlay = new Button(this);
+        overlay.setTextColor(0xffffffff);
+        overlay.setAllCaps(false);
+        overlay.setTextSize(13);
+        params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.x = 20;
+        params.y = 240;
+        wm.addView(overlay, params);
+        overlay.setOnClickListener(v -> toggle());
+        overlay.setOnTouchListener(new View.OnTouchListener() {
+            float x, y;
+            int sx, sy;
+            boolean drag;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        x = e.getRawX();
+                        y = e.getRawY();
+                        sx = params.x;
+                        sy = params.y;
+                        drag = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - x, dy = e.getRawY() - y;
+                        if (Math.abs(dx) + Math.abs(dy) > 12) drag = true;
+                        if (drag) {
+                            params.x = Math.max(0, sx + (int) dx);
+                            params.y = Math.max(0, sy + (int) dy);
+                            wm.updateViewLayout(overlay, params);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!drag) v.performClick();
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+        });
+        refresh();
+    }
+
+    // ------------------------------------------------------------------ styrning
+
+    private void toggle() {
+        if (provider == null) {
+            status = "Vänta på kameran";
+            refresh();
+            return;
+        }
+        running = !running;
+        generation++;
+        if (!running) {
+            unbindCamera();
+            status = "Pausad";
+        } else {
+            lastMoveAt = SystemClock.elapsedRealtime();
+            status = "Insamling på";
+        }
+        refresh();
+    }
+
+    /** Körs varje sekund: avgör om det är dags för en bild. */
+    private void step() {
+        long now = SystemClock.elapsedRealtime();
+        boolean gpsFresh = fresh();
+        float speed = (gpsFresh && fix.hasSpeed()) ? fix.getSpeed() : 0f;
+        if (speed > 1f) lastMoveAt = now;
+
+        if (!running) {
+            if (camera != null) unbindCamera();
+            refresh();
+            return;
+        }
+
+        // Står bilen still en stund får kameran vila (sparar batteri och värme).
+        if (camera != null && !busy && now - lastMoveAt > SLEEP_AFTER_MS && now - lastShotAt > SLEEP_AFTER_MS) {
+            unbindCamera();
+            status = "Vilar, står still";
+        }
+
+        if (!gpsFresh) {
+            status = "Väntar på GPS";
+            refresh();
+            return;
+        }
+        if (fix.getAccuracy() > MAX_ACCURACY_M) {
+            status = "Väntar på bättre GPS";
+            refresh();
+            return;
+        }
+
+        float moved = lastShot == null ? Float.MAX_VALUE : fix.distanceTo(lastShot);
+        if (moved < meters) {
+            if (camera != null && !busy) status = "Insamling på";
+            refresh();
+            return;
+        }
+
+        if (camera == null) {
+            if (bindCamera()) status = "Kameran vaknar";
+            refresh();
+            return;
+        }
+        if (busy || now < cameraReadyAt || now - lastShotAt < MIN_GAP_MS) {
+            refresh();
+            return;
+        }
+
+        Double dir = heading(fix);
+        if (dir == null) {
+            status = "Väntar på riktning";
+            refresh();
+            return;
+        }
+        capture(new Location(fix), dir, headingSource);
+    }
+
+    private boolean bindCamera() {
+        if (provider == null) return false;
+        try {
+            if (!provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
+                status = "Bakkamera saknas";
+                return false;
+            }
+            ResolutionSelector rs = new ResolutionSelector.Builder()
+                    .setResolutionStrategy(new ResolutionStrategy(new Size(1280, 720),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                    .build();
+            ImageCapture ic = new ImageCapture.Builder()
+                    .setResolutionSelector(rs)
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setJpegQuality(75)
+                    .build();
+            provider.unbindAll();
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, ic);
+            camera = ic;
+            cameraReadyAt = SystemClock.elapsedRealtime() + WARMUP_MS;
+            return true;
+        } catch (Exception e) {
+            camera = null;
+            status = "Kamerafel";
+            return false;
+        }
+    }
+
+    private void unbindCamera() {
+        try {
+            if (provider != null) provider.unbindAll();
+        } catch (Exception ignored) {
+        }
+        camera = null;
+    }
+
+    // ------------------------------------------------------------------ riktning
+
+    private boolean fresh() {
+        return fix != null && SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos() < 15_000_000_000L;
+    }
+
+    /** Färdriktning från GPS när bilen rör sig, annars kompass. Grader från sann nord. */
+    private Double heading(Location l) {
+        if (l.hasBearing() && l.hasSpeed() && l.getSpeed() >= GPS_HEADING_SPEED) {
+            headingSource = "gps";
+            return (double) l.getBearing();
+        }
+        headingSource = "kompass";
+        return compass(l);
+    }
+
+    private Double compass(Location l) {
+        if (rotation == null || SystemClock.elapsedRealtime() - sensorTime > 5000) return null;
+        float[] r = new float[9];
+        SensorManager.getRotationMatrixFromVector(r, rotation);
+        // Bakkameran tittar längs telefonens negativa Z-axel.
+        double east = -r[2];
+        double north = -r[5];
+        if (Math.hypot(east, north) < 0.15) return null;   // kameran pekar rakt upp eller ner
+        double magnetic = Math.toDegrees(Math.atan2(east, north));
+        GeomagneticField field = new GeomagneticField((float) l.getLatitude(), (float) l.getLongitude(),
+                (float) l.getAltitude(), System.currentTimeMillis());
+        return (magnetic + field.getDeclination() + 360) % 360;
+    }
+
+    // ------------------------------------------------------------------ fotografering
+
+    private void capture(final Location l, final double dir, final String source) {
+        final ImageCapture cam = camera;
+        if (cam == null) return;
+        busy = true;
+        lastShotAt = SystemClock.elapsedRealtime();
+        final long time = System.currentTimeMillis();
+        final long token = generation;
+        final String name = "taxi_" + time + ".jpg";
+        final File tmp = new File(getCacheDir(), name);
+        try {
+            cam.setTargetRotation(wm.getDefaultDisplay().getRotation());
+        } catch (Exception ignored) {
+        }
+        cam.takePicture(new ImageCapture.OutputFileOptions.Builder(tmp).build(), main,
+                new ImageCapture.OnImageSavedCallback() {
+                    @Override
+                    public void onError(ImageCaptureException e) {
+                        busy = false;
+                        tmp.delete();
+                        unbindCamera();           // väcks igen vid nästa sträcka
+                        status = "Fotofel, försöker igen";
+                        refresh();
+                    }
+
+                    @Override
+                    public void onImageSaved(ImageCapture.OutputFileResults result) {
+                        try {
+                            if (token != generation) return;
+                            writeExif(tmp, l, dir, source, time);
+                            publish(tmp, name);
+                            lastShot = l;
+                            count++;
+                            status = "Bild sparad";
+                        } catch (Exception e) {
+                            status = "Sparfel";
+                        } finally {
+                            tmp.delete();
+                            busy = false;
+                            refresh();
+                        }
+                    }
+                });
+    }
+
+    private void writeExif(File file, Location l, double dir, String source, long time) throws IOException {
+        ExifInterface ex = new ExifInterface(file.getAbsolutePath());
+        ex.setGpsInfo(l);
+        ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, "T");
+        ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, Math.round(dir * 100) + "/100");
+        long kmh = l.hasSpeed() ? Math.round(l.getSpeed() * 3.6) : -1;
+        ex.setAttribute(ExifInterface.TAG_USER_COMMENT, "utc_ms=" + time + ";riktning=" + source
+                + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh);
+        ex.saveAttributes();
+    }
+
+    private void publish(File tmp, String name) throws IOException {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/TaxiStreetCapture");
+            cv.put(MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new IOException("Kunde inte skapa bild");
+            try (InputStream in = new FileInputStream(tmp);
+                 OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IOException("Ingen utström");
+                copy(in, out);
+            } catch (IOException e) {
+                getContentResolver().delete(uri, null, null);
+                throw e;
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, done, null, null);
+        } else {
+            // Äldre Android: kopiera (inte flytta) till appens bildmapp, cache och lagring kan ligga på olika minnen.
+            File dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            if (dir == null) throw new IOException("Ingen bildmapp");
+            try (InputStream in = new FileInputStream(tmp);
+                 OutputStream out = new FileOutputStream(new File(dir, name))) {
+                copy(in, out);
+            }
+        }
+    }
+
+    private static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+    }
+
+    // ------------------------------------------------------------------ knappen ovanpå Waze
+
+    private void refresh() {
+        if (overlay == null) return;
+        String line1 = (running ? "PÅ" : "AV") + " · " + count + " bilder · " + meters + " m";
+        overlay.setText(line1 + "\n" + status);
+        int color = !running ? 0xff555e68 : ("Insamling på".equals(status) || "Bild sparad".equals(status) ? 0xff16743a : 0xff8a6d1a);
+        overlay.setBackgroundTintList(ColorStateList.valueOf(color));
+        overlay.setContentDescription(line1 + ", " + status);
+    }
+
+    // ------------------------------------------------------------------ sensorer
+
+    @Override
+    public void onLocationChanged(Location l) {
+        boolean isGps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
+        boolean haveGps = fix != null && fresh() && LocationManager.GPS_PROVIDER.equals(fix.getProvider());
+        if (isGps || !haveGps) fix = new Location(l);
+    }
+
+    // Krävs för att inte krascha på Android 10 och äldre.
+    @Override
+    public void onStatusChanged(String provider, int status, Bundle extras) {
+    }
+
+    @Override
+    public void onProviderEnabled(String provider) {
+    }
+
+    @Override
+    public void onProviderDisabled(String provider) {
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        rotation = e.values.clone();
+        sensorTime = SystemClock.elapsedRealtime();
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor s, int accuracy) {
+    }
+
+    @Override
+    public void onDestroy() {
+        alive = false;
+        running = false;
+        handler.removeCallbacksAndMessages(null);
+        unbindCamera();
+        try {
+            lm.removeUpdates(this);
+        } catch (Exception ignored) {
+        }
+        sm.unregisterListener(this);
+        if (overlay != null) {
+            try {
+                wm.removeView(overlay);
+            } catch (Exception ignored) {
+            }
+            overlay = null;
+        }
+        stopForeground(true);
+        super.onDestroy();
+    }
 }

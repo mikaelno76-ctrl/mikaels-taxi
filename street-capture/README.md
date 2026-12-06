@@ -1,11 +1,27 @@
-# Taxi Street Capture 0.2
-Android-app för geografiska referensbilder till taxispelet.
-1. Öppna appen när bilen står still. Välj fram- eller bakkamera och intervall 5–60 sekunder (standard 10).
-2. Tryck Aktivera flytande kameraknapp. Ge exakt plats, kamera, aviseringar och behörighet att visas ovanpå andra appar; tryck igen efter varje dialog.
-3. När knappen visas, växla till Waze. Grå AV = paus, grön PÅ = insamling. Dra knappen för att flytta den. Bildräknaren visar sparade bilder under tjänstens session.
-4. Ändra intervall i huvudappen; det nya intervallet gäller även under pågående insamling. Kameraval kräver ny aktivering. Avsluta kameraläget från huvudappen eller den permanenta aviseringen.
-Första bild direkt när insamlingen startar, därefter försök enligt valt intervall. Bilder utan färsk GPS eller användbar kompass hoppas över. Kamerafel pausar insamlingen. Android kan stoppa tjänsten vid resursbrist; starta i så fall från appen igen.
-JPEG: mål 1280x720, kvalitet 75. Android 10+: Pictures/TaxiStreetCapture. Äldre Android: appens externa Pictures-katalog. EXIF: GPS, kamerans optiska riktning relativt sann nord, GPS-tid, UTC-millisekunder, kameraval och positionsnoggrannhet. Kompass kan påverkas av bilens metall och magneter.
-Ingen nätverksåtkomst eller automatisk uppladdning. Rikta kameran utåt, granska och anonymisera ansikten och registreringsskyltar innan publicering. Lägg inte råbilder i det publika repot. Hantera inställningar när bilen står still.
-Bygg via GitHub Actions på grenen street-capture, eller Android Studio med JDK 17, SDK 35 och Gradle 8.9.
-Version 0.2: källkod upplagd, ännu inte verifierad på fysisk telefon.
+# Taxi Street Capture 0.3
+
+Android-app som fotar gatan medan du kör, som referensbilder till Mikaels Taxi.
+
+**Ladda ner appen till telefonen:**
+https://github.com/mikaelno76-ctrl/mikaels-taxi/releases/download/street-capture-senaste/Taxi-Street-Capture.apk
+
+## Så funkar den
+1. Sätt fast telefonen med **bakkameran ut genom vindrutan**. Appen använder aldrig framkameran, den skulle fota passagerarna.
+2. Öppna appen när bilen står still, välj avstånd mellan bilderna (10–100 m, standard 25 m) och tryck **Starta kameraläget**. Ge kamera, exakt plats, aviseringar (frivilligt) och "Visa ovanpå andra appar". Appen fortsätter själv efter varje fråga.
+3. Växla till Waze. Insamlingen är redan igång – du behöver inte röra telefonen under körning.
+4. Den flytande knappen visar PÅ/AV, antal bilder, avstånd och läge. Tryck för att pausa, dra för att flytta.
+
+## Vad den gör
+- En bild var N:e meter. Står bilen still tas inga bilder; efter en minut stillastående vilar kameran (batteri och värme).
+- Riktning: bilens färdriktning från GPS över ca 11 km/h, kompassen som reserv vid låg fart (kompassen störs av bilens metall).
+- GPS sämre än 30 m hoppas över.
+- JPEG ca 1280x720, kvalitet 75. EXIF: GPS-position, riktning mot sann nord, och i kommentaren utc_ms, riktningskälla (gps/kompass), noggrannhet och fart.
+- Android 10+: Bilder/TaxiStreetCapture. Android 8–9: appens egen bildmapp (Android/data/se.mikaels.taxi.capture/files/Pictures).
+- Fungerar från Android 8.
+
+Ingen nätverksåtkomst och ingen uppladdning. Granska och sudda ansikten och registreringsskyltar innan något publiceras. Lägg inte råbilder i det publika repot.
+
+## Bygga
+GitHub Actions bygger appen vid varje push till grenen `street-capture` och lägger den under releasen `street-capture-senaste`. Lokalt: Android Studio med JDK 17, SDK 35 och Gradle 8.9.
+
+Nytt i 0.3: rättat bygget, fungerar på äldre Android, fastnar inte om man nekar aviseringar, bara bakkamera, GPS-riktning, en bild per sträcka i stället för per tid, startar insamlingen automatiskt, kameran vilar vid stillastående.
