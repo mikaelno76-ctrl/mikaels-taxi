@@ -45,7 +45,8 @@
                 el.addEventListener('pointerleave', off);
                 el.addEventListener('contextmenu', (e) => e.preventDefault());
             };
-            hold('t-left', 'left'); hold('t-right', 'right'); hold('t-gas', 'up'); hold('t-brake', 'down'); hold('t-boost', 'boost'); hold('t-horn', 'horn');
+            hold('t-left', 'left'); hold('t-right', 'right'); hold('t-gas', 'up'); hold('t-brake', 'down'); hold('t-boost', 'boost'); hold('t-horn', 'horn'); hold('t-rocket', 'rocket');
+            click('goal', () => game.openShop());
             $('t-wings').addEventListener('pointerdown', (e) => { e.preventDefault(); game.toggleWings(); });
 
             // Meny

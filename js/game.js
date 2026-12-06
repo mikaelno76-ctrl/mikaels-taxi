@@ -4,7 +4,9 @@
 // ============================================================================
 (function () {
     const U = MT.util, CFG = MT.CFG, $ = (id) => document.getElementById(id);
-    const SAVE_KEY = 'mickels-taxi-v2';
+    const SAVE_KEY = 'mickels-taxi-v2';  // inställningar (sparplatserna finns i profiles.js)
+    const SAVE_FIELDS = ['money', 'odo', 'rides', 'rating', 'ratingN', 'earned', 'hour', 'day', 'upgrades', 'duelsWon', 'duelsLost', 'arlanda', 'weatherMode',
+        'cars', 'car', 'gas', 'awards', 'cities', 'fiveStars', 'nightRides', 'roofs', 'hops', 'splashes', 'coupons', 'raceBest'];
 
     const UPGRADES = [
         { id: 'ludicrous', name: 'Ludicrous+ Elmotorer', desc: 'Högre toppfart och råare acceleration från rödljusen. Passagerarna tappar hattarna.', cost: 350, max: 3 },
@@ -20,7 +22,7 @@
     const RIVALS = (MT.CITY.rivals || ['Bolt-ligan', 'Kurirtaxi', 'City V.I.P.']).map((name, i) => Object.assign({ name }, RIVAL_LOOK[i % RIVAL_LOOK.length]));
 
     const G = (MT.Game = {
-        input: { up: false, down: false, left: false, right: false, boost: false, horn: false },
+        input: { up: false, down: false, left: false, right: false, boost: false, horn: false, rocket: false },
         settings: { quality: 'auto' },
         started: false,
         paused: false,
@@ -82,9 +84,12 @@
             this.buildAds();
             this.routeMesh = null;
 
+            MT.Profiles.ensure();
             this.newState();
             this.load();
+            if (this.setCar) this.setCar(this.S.car || 'x', true);
             MT.UI.init(this, this.grid);
+            MT.Profiles.bind(this);
             MT.UI.showTouch(false);
             this.bindKeys();
             document.addEventListener('visibilitychange', () => { if (document.hidden) { this.paused = true; MT.Radio.stop(); } else { this.paused = false; if (this.started && this.radioIdx >= 0) MT.Radio.play(this.radioIdx); } });
@@ -102,8 +107,9 @@
             this.S = {
                 money: CFG.startMoney, odo: CFG.startOdometerKm, rides: 0, rating: CFG.startRating, ratingN: 60, earned: 0,
                 hour: CFG.startHour, day: 1, weather: this.winter ? 'snow' : 'clear', weatherMode: 'auto', weatherT: 4, snowCover: this.winter ? 0.6 : 0, temp: this.winter ? -3 : 12,
-                P: { x: MT.CITY.start.pos.x, y: MT.CITY.start.pos.y, h: MT.CITY.start.pos.angle, vx: 0, vy: 0, v: 0, steer: 0, battery: 82, lock: 0 },
+                P: { x: MT.CITY.start.pos.x, y: MT.CITY.start.pos.y, h: MT.CITY.start.pos.angle, vx: 0, vy: 0, v: 0, steer: 0, battery: 82, lock: 0, z: 0, vz: 0 },
                 upgrades: {}, duelsWon: 0, duelsLost: 0, arlanda: 0,
+                cars: { x: true }, car: 'x', gas: 1, awards: {}, cities: {}, fiveStars: 0, nightRides: 0, roofs: 0, hops: 0, splashes: 0, coupons: [],
                 offer: null, trip: null, duel: null, offerT: 3.5, surge: [], surgeT: 0
             };
             this.doors = 0; this.doorsTarget = 0;
@@ -137,6 +143,7 @@
                 if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
             }
             this.S.hour = this.startHourPick();
+            this.S.cities[MT.CITY.id] = true;
             this.refreshSurge();
             if (sd) this.startScenario(sd.id);
             this.lastHourInt = Math.floor(this.S.hour);
@@ -152,7 +159,7 @@
 
         // ================= Inmatning =================
         bindKeys() {
-            const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' };
+            const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost', KeyJ: 'rocket' };
             addEventListener('keydown', (e) => {
                 if (!this.started) return;
                 if (map[e.code]) { this.input[map[e.code]] = true; e.preventDefault(); }
@@ -178,8 +185,8 @@
             addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; MT.Audio.hornOff(); });
         },
 
-        modalOpen() { return !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !$('bigmap').classList.contains('hidden'); },
-        closeModals() { $('shop').classList.add('hidden'); $('menu').classList.add('hidden'); $('bigmap').classList.add('hidden'); },
+        modalOpen() { return !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !$('bigmap').classList.contains('hidden') || !$('profiles').classList.contains('hidden'); },
+        closeModals() { $('shop').classList.add('hidden'); $('menu').classList.add('hidden'); $('bigmap').classList.add('hidden'); $('profiles').classList.add('hidden'); },
         openShop() { this.closeModals(); MT.UI.shop(this.S, UPGRADES); $('shop').classList.remove('hidden'); },
         openMenu() { this.closeModals(); MT.UI.syncMenu(); $('menu').classList.remove('hidden'); },
         toggleMap(force) {
@@ -216,7 +223,7 @@
             const P = this.S.P;
             const n = this.graph.nearest(P.x, P.y);
             if (!n) return;
-            Object.assign(P, { x: n.x - n.dy * 3, y: n.y + n.dx * 3, h: Math.atan2(n.dy, n.dx), vx: 0, vy: 0, v: 0 });
+            Object.assign(P, { x: n.x - n.dy * 3, y: n.y + n.dx * 3, h: Math.atan2(n.dy, n.dx), vx: 0, vy: 0, v: 0, z: 0, vz: 0 });
             if (this.carBlocked(P.x, P.y, P.h)) { P.x = n.x; P.y = n.y; }
             this.snapCamera();
             this.closeModals();
@@ -250,12 +257,17 @@
         },
         stats() {
             const L = this.lvl.bind(this);
+            // Roadstern har egna grundvärden; uppgraderingarna gäller båda bilarna
+            const C = this.activeCar === 'roadster' ? CFG.roadster : CFG.car;
+            const rl = this.rocketLevel ? this.rocketLevel() : 0;
             return {
-                maxSpeed: CFG.car.maxSpeed + 4 * L('ludicrous'),
-                accel: CFG.car.accel + 1.8 * L('ludicrous'),
-                drainMul: Math.pow(0.8, L('battery')),
-                grip: CFG.car.grip + 1.2 * L('tires'),
-                snowGrip: CFG.car.snowGrip + 1.4 * L('tires'),
+                base: C,
+                boostAcc: rl > 0 && this.S.gas > 0.05 ? CFG.rocket.boostAcc : 1.35,
+                maxSpeed: C.maxSpeed + 4 * L('ludicrous'),
+                accel: C.accel + 1.8 * L('ludicrous'),
+                drainMul: Math.pow(0.8, L('battery')) * (C.drainMul || 1),
+                grip: C.grip + 1.2 * L('tires'),
+                snowGrip: C.snowGrip + 1.4 * L('tires'),
                 tipMul: 1 + 0.25 * L('cooler'),
                 flat: 60 * L('spiris'),
                 starBonus: 0.15 * L('tint'),
@@ -336,24 +348,28 @@
         },
 
         // ================= Spara / ladda =================
+        // Sparas på den förare som är vald (se profiles.js)
         save() {
+            if (this.noSave) return;
             try {
-                const S = this.S;
-                localStorage.setItem(SAVE_KEY, JSON.stringify({
-                    money: S.money, odo: S.odo, rides: S.rides, rating: S.rating, ratingN: S.ratingN, earned: S.earned, hour: S.hour, day: S.day,
-                    upgrades: S.upgrades, duelsWon: S.duelsWon, duelsLost: S.duelsLost, arlanda: S.arlanda, weatherMode: S.weatherMode,
-                    P: { x: S.P.x, y: S.P.y, h: S.P.h, battery: S.P.battery },
-                    city: MT.CITY.id,
-                    places: Object.assign({}, this.places || {}, { [MT.CITY.id]: { x: S.P.x, y: S.P.y, h: S.P.h } })
-                }));
+                const S = this.S, P = S.P;
+                const data = { P: { x: P.x, y: P.y, h: P.h, battery: P.battery }, city: MT.CITY.id };
+                for (const k of SAVE_FIELDS) data[k] = S[k];
+                // står bilen på ett tak sparas senaste platsen på marken
+                const here = P.z > 0.5 ? this.lastGround : { x: P.x, y: P.y, h: P.h };
+                data.places = Object.assign({}, this.places || {}, here ? { [MT.CITY.id]: here } : {});
+                MT.Profiles.write(MT.Profiles.activeId(), data);
             } catch (e) { /* lagring saknas */ }
         },
         load() {
             try {
-                const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+                const d = MT.Profiles.read(MT.Profiles.activeId());
                 if (!d) return;
                 const S = this.S;
                 Object.assign(S, { money: d.money, odo: d.odo, rides: d.rides, rating: d.rating, ratingN: d.ratingN, earned: d.earned || 0, day: d.day || 1, upgrades: d.upgrades || {}, duelsWon: d.duelsWon || 0, duelsLost: d.duelsLost || 0, arlanda: d.arlanda || 0, weatherMode: d.weatherMode || 'auto' });
+                for (const k of SAVE_FIELDS) if (d[k] != null && S[k] == null) S[k] = d[k];
+                for (const k of ['cars', 'car', 'awards', 'cities', 'fiveStars', 'nightRides', 'roofs', 'hops', 'splashes', 'coupons', 'raceBest']) if (d[k] != null) S[k] = d[k];
+                if (!S.cars || !S.cars[S.car]) S.car = 'x';
                 // Var bilen står sparas per stad; batteriet följer med mellan städerna
                 this.places = d.places || (d.P ? { stockholm: { x: d.P.x, y: d.P.y, h: d.P.h } } : {});
                 const here = this.places[MT.CITY.id];
@@ -362,16 +378,48 @@
                 if (S.weatherMode !== 'auto') S.weather = S.weatherMode;
             } catch (e) { /* trasig sparfil */ }
         },
+        // Börja om: nollställer bara den förare som är vald
         resetSave() {
-            try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ }
             this.places = {};
             const keepHour = this.S.hour;
             this.newState();
             this.S.hour = keepHour;
+            if (this.setCar) this.setCar('x', true);
+            this.save();
             this.clearTrip(); this.endDuel();
             this.closeModals();
             MT.UI.toast('Nytt pass! Kassan är tillbaka på 450 kr.');
         },
+        // Byt förare. Mitt i ett pass laddas sidan om så att allt börjar rent.
+        switchProfile(id, skipSave) {
+            if (skipSave) this.noSave = true;
+            if (this.started) {
+                this.save();
+                this.noSave = true;   // inget mer sparas innan sidan laddats om
+                MT.Profiles.setActive(id);
+                MT.UI.fade('Byter förare…', true);
+                setTimeout(() => location.reload(), 400);
+                return;
+            }
+            MT.Profiles.setActive(id);
+            this.noSave = false;
+            this.places = {};
+            this.newState();
+            this.load();
+            if (this.setCar) this.setCar(this.S.car || 'x', true);
+            this.placeCar();
+            MT.Profiles.chip();
+            MT.Profiles.close();
+        },
+
+        // Kunder kliver bara in och ur på gatan, inte uppe på ett tak
+        onRoof(d) {
+            const P = this.S.P;
+            if (!(P.z > 0.5)) return true;
+            if (!this.roofNagT || this.time - this.roofNagT > 5) { this.roofNagT = this.time; MT.UI.toast('Kunden står nere på gatan och vinkar. Landa först!', 'warn', 3); }
+            return false;
+        },
+
         loadSettings() {
             try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SAVE_KEY + '-settings') || '{}')); } catch (e) { /* */ }
             const A = MT.Audio;
@@ -394,7 +442,7 @@
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
             this.realDt = dt;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma || !!this.coupon;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !$('profiles').classList.contains('hidden') || !!this.convo || !!this.dilemma || !!this.coupon;
             if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
@@ -512,7 +560,7 @@
         },
 
         physics(dt, st) {
-            const S = this.S, P = S.P, I = this.input, C = CFG.car;
+            const S = this.S, P = S.P, I = this.input, C = st.base || CFG.car;
             const locked = P.lock > 0 || (S.duel && S.duel.state === 'countdown');
             if (P.lock > 0) P.lock -= dt;
             const fx = Math.cos(P.h), fy = Math.sin(P.h);
@@ -533,7 +581,7 @@
                 if (I.up) {
                     if (vF < -0.5) vF += C.brake * dt;
                     else {
-                        const a = st.accel * (this.boosting ? 1.35 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, vF) / maxV, 2));
+                        const a = st.accel * (this.boosting ? st.boostAcc : 1) * Math.max(0, 1 - Math.pow(Math.max(0, vF) / maxV, 2));
                         vF += a * dt;
                     }
                 } else if (I.down) {
@@ -606,7 +654,7 @@
 
         placeCar() {
             const S = this.S, P = S.P, car = this.car;
-            car.group.position.set(P.x, MT.LAND_Y, P.y);
+            car.group.position.set(P.x, MT.LAND_Y + (P.z || 0), P.y);
             car.group.rotation.y = -P.h;
             const sp = P.v;
             const lean = U.clamp(-P.steer * Math.abs(sp) / 30, -1, 1);
@@ -691,12 +739,12 @@
             if (P.v < -1.5) target = P.h;
             this.camH += U.angleDiff(this.camH, target) * Math.min(1, dt * (this.camMode === 'hood' ? 20 : 3.2));
             const fx = Math.cos(this.camH), fy = Math.sin(this.camH);
-            const Y = MT.LAND_Y;
+            const Y = MT.LAND_Y + (P.z || 0);
             let dist, hgt, lookAhead, lookH;
             if (this.camMode === 'heli') { dist = 38; hgt = 62; lookAhead = 14; lookH = 0; }
             else if (this.camMode === 'hood') { dist = -0.2; hgt = 1.45; lookAhead = 30; lookH = 1.1; }
             else { dist = 10.5 + sp * 0.09; hgt = 4.1 + sp * 0.025; lookAhead = 7; lookH = 1.3; }
-            if (this.camMode === 'chase') {
+            if (this.camMode === 'chase' && !(P.z > 0.8)) {
                 for (let d = 2; d < dist; d += 1) {
                     const x = P.x - fx * d, y = P.y - fy * d;
                     const t = this.grid.typeAt(x, y);
@@ -904,7 +952,7 @@
             if (T.phase === 'pickup') {
                 const d = Math.hypot(P.x - T.pickup.px, P.y - T.pickup.py);
                 this.passenger.userData.arm.rotation.z = Math.sin(this.time * 8) * 0.3;
-                if (d < 20 && sp < 2.5) {
+                if (d < 20 && sp < 2.5 && this.onRoof(d)) {
                     T.phase = 'boarding'; T.t = 0;
                     P.lock = 3.2;
                     this.doorsTarget = 1; MT.Audio.wings(true);
@@ -937,7 +985,7 @@
                     return;
                 }
                 const d = Math.hypot(P.x - T.dest.px, P.y - T.dest.py);
-                if (d < 20 && sp < 2.5) {
+                if (d < 20 && sp < 2.5 && this.onRoof(d)) {
                     T.phase = 'alighting'; T.t = 0;
                     P.lock = 3;
                     this.doorsTarget = 1; MT.Audio.wings(true);
@@ -1003,7 +1051,7 @@
                 S.hour = (S.hour + A.hours) % 24;
                 S.P.battery = Math.max(3, S.P.battery - A.battery);
                 S.odo += A.km;
-                Object.assign(S.P, { x: A.back.x, y: A.back.y, h: A.back.h, vx: 0, vy: 0, v: 0 });
+                Object.assign(S.P, { x: A.back.x, y: A.back.y, h: A.back.h, vx: 0, vy: 0, v: 0, z: 0, vz: 0 });
                 this.snapCamera();
                 this.clearTrip();
                 S.offerT = 5;
@@ -1016,7 +1064,7 @@
             const S = this.S, P = S.P;
             let at = null;
             for (const c of MT.MAP.chargers) if (Math.hypot(P.x - c.cx, P.y - c.cy) < 20) { at = c; break; }
-            if (at && Math.abs(P.v) < 1 && P.battery < 99.9) {
+            if (at && Math.abs(P.v) < 1 && P.battery < 99.9 && !(P.z > 0.5)) {
                 if (!this.chargeState || this.chargeState.c !== at) { this.chargeState = { c: at, cost: 0, start: P.battery }; MT.Audio.chargeStart(); }
                 const rate = CFG.battery.chargeRate * (P.battery < 80 ? 1 : 0.35);
                 const add = Math.min(rate * dt, 100 - P.battery);

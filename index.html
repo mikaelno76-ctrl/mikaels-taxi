@@ -23,6 +23,10 @@
         <h1>Mickels Taxi</h1>
         <p class="tag">Krutgumman · svart Model X · 43 000 mil</p>
       </div>
+      <button id="driver" class="driver-chip" type="button" aria-label="Välj förare och sparplats">
+        <span class="driver-who"><small>Förare</small><b id="driver-name">Förare 1</b><span id="driver-meta"></span></span>
+        <span class="driver-swap">Byt förare</span>
+      </button>
       <div class="city-pick" id="city-pick" aria-label="Välj stad"></div>
       <div id="loading">
         <div class="load-bar"><div id="load-fill"></div></div>
@@ -71,6 +75,7 @@
           <div><b>R</b></div><div>Utmana rivaltaxi</div>
           <div><b>L</b></div><div>Snabbladda: laddrace om billig el</div>
           <div><b>K</b></div><div>Kika på en reklamtavla</div>
+          <div><b>J</b> (håll)</div><div>Raketlyft – med Roadstern och raketpaketet</div>
           <div><b>C · M · G · Q</b></div><div>Kamera · karta · garage · radio</div>
         </div>
       </div>
@@ -80,7 +85,7 @@
   <!-- ================= HUD ================= -->
   <div id="hud" class="hidden">
     <div id="stats" class="panel">
-      <div class="brand"><span class="mini-sign">TAXI</span> Krutgumman</div>
+      <div class="brand"><span class="mini-sign">TAXI</span> <span id="car-name">Krutgumman</span></div>
       <div class="stat-grid">
         <div><span class="lbl">Kassa</span><span id="s-money" class="val money">450 kr</span></div>
         <div><span class="lbl">Betyg</span><span id="s-rating" class="val">★ 4,92</span></div>
@@ -88,6 +93,10 @@
         <div><span class="lbl">Mätare</span><span id="s-odo" class="val">43 000 mil</span></div>
       </div>
       <div id="scen-line" class="hidden"></div>
+      <button id="goal" class="goal" type="button" title="Öppna garaget">
+        <span class="goal-top"><span id="goal-name">Mål: Tesla Roadster</span><span id="goal-num"></span></span>
+        <span class="goal-bar"><i id="goal-fill"></i></span>
+      </button>
     </div>
 
     <div id="right">
@@ -123,6 +132,7 @@
         <div class="gears"><span data-g="P">P</span><span data-g="R">R</span><span data-g="N">N</span><span data-g="D" class="on">D</span></div>
         <div class="batt"><div class="batt-bar"><div id="batt-fill"></div></div><span id="batt-pct">100 %</span></div>
         <div id="range">≈ 9,5 km kvar</div>
+        <div id="gas" class="gas hidden"><span id="gas-alt">Kallgas</span><div class="gas-bar"><div id="gas-fill"></div></div></div>
       </div>
       <button id="b-charge" class="charge-btn" title="Snabbladda – laddrace om billig el (L)"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Snabbladda</span></button>
       <div id="radio-name">Radio av</div>
@@ -186,6 +196,7 @@
       <button class="t-small t-charge charge-btn" id="t-charge"><svg viewBox="0 0 24 24"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"/></svg><span>Ladda</span></button>
     </div>
     <div class="t-right">
+      <button class="t-btn t-rocket hidden" id="t-rocket" aria-label="Raketlyft">RAKET</button>
       <button class="t-btn t-boost" id="t-boost" aria-label="Boost"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
       <button class="t-pedal brake" id="t-brake" aria-label="Broms/back">BROMS</button>
       <button class="t-pedal gas" id="t-gas" aria-label="Gas">GAS</button>
@@ -202,8 +213,14 @@
   <div id="shop" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head"><h2>Garaget & chefen</h2><button class="btn-ghost" data-close>Stäng</button></div>
-      <p class="modal-lead">Investera körpengarna i Krutgumman eller i dig själv. <span id="shop-money"></span></p>
+      <p class="modal-lead">Investera körpengarna i bilen, i dig själv – eller spara till storvinsten. <span id="shop-money"></span></p>
+      <div id="shop-cars"></div>
+      <div id="shop-stats"></div>
+      <h3 class="shop-h">Uppgraderingar <small>gäller båda bilarna</small></h3>
       <div id="shop-list"></div>
+      <h3 class="shop-h">Utmärkelser <small id="shop-award-n"></small></h3>
+      <p class="muted" id="shop-title"></p>
+      <div id="shop-awards"></div>
     </div>
   </div>
 
@@ -228,9 +245,24 @@
         <div class="seg" id="m-time"><button data-h="8">Morgon</button><button data-h="12.5">Dag</button><button data-h="16.2">Skymning</button><button data-h="22">Natt</button></div>
       </div>
       <div class="set-row"><span>Stad</span><div class="seg" id="m-city"></div></div>
+      <div class="set-row"><span>Förare</span><button id="m-profiles" class="btn-ghost">Byt förare eller sparplats</button></div>
       <div class="set-row"><span>Kört fast?</span><button id="m-rescue" class="btn-ghost">Flytta bilen till närmaste gata</button></div>
       <div class="set-row"><span>Statistik</span><span id="m-stats" class="muted"></span></div>
-      <div class="set-row"><button id="m-reset" class="btn-danger">Börja om från början</button><span id="m-reset-confirm" class="muted"></span></div>
+      <div class="set-row"><button id="m-reset" class="btn-danger">Börja om med den här föraren</button><span id="m-reset-confirm" class="muted"></span></div>
+    </div>
+  </div>
+
+  <!-- ================= Förare och sparplatser ================= -->
+  <div id="profiles" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head"><h2>Förare och sparplatser</h2><button class="btn-ghost" id="prof-close">Stäng</button></div>
+      <p class="modal-lead">Varje förare har egen kassa, egna uppgraderingar, egna bilar och egna utmärkelser. Allt sparas i den här webbläsaren.</p>
+      <div id="prof-list"></div>
+      <form id="prof-new" class="prof-new" autocomplete="off">
+        <input id="prof-name" maxlength="18" placeholder="Namn på ny förare" aria-label="Namn på ny förare">
+        <button class="btn-primary small" type="submit">Ny förare</button>
+      </form>
+      <p id="prof-full" class="muted hidden">Alla fyra platserna är tagna. Radera en förare för att göra plats.</p>
     </div>
   </div>
 
@@ -257,10 +289,13 @@
 <script src="js/radio.js"></script>
 <script src="js/passengers.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/profiles.js"></script>
 <script src="js/game.js"></script>
 <script src="js/chargerace.js"></script>
 <script src="js/ads.js"></script>
 <script src="js/scenario.js"></script>
 <script src="js/partners.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/garage.js"></script>
 </body>
 </html>

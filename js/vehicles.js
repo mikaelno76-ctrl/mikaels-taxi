@@ -141,7 +141,7 @@
             car.add(shadow);
 
             return {
-                group: car, body, wheels, doors, headMat, tailMat, signMat, paint,
+                group: car, body, wheels, doors, headMat, tailMat, signMat, paint, shadow, nozzles: null,
                 setDoors(p) {
                     for (const d of doors) {
                         d.hinge.visible = p > 0.02;
@@ -155,6 +155,100 @@
                 setBrake(on, night) {
                     tailMat.color.setHex(on ? 0xff2a2a : night > 0.3 ? 0xc01818 : 0x8a0d0d);
                 }
+            };
+        },
+
+        // ---------------- Tesla Roadster (storvinsten) ----------------
+        // Låg och röd, med kallgasdysor under bilen och bakom nummerplåten.
+        makeRoadster() {
+            const car = new THREE.Group();
+            const body = new THREE.Group();
+            car.add(body);
+            const paint = new THREE.MeshPhongMaterial({ color: 0xa50d1a, specular: 0xffc8c8, shininess: 120, envMap: envTex, reflectivity: 0.16, combine: THREE.MixOperation });
+            const glass = new THREE.MeshPhongMaterial({ color: 0x07090c, specular: 0xbfd0e0, shininess: 150, envMap: envTex, reflectivity: 0.25, combine: THREE.MixOperation });
+            const dark = new THREE.MeshLambertMaterial({ color: 0x15171a });
+            const lower = extrudeProfile([[-2.2, 0.3], [2.1, 0.28], [2.26, 0.4], [2.2, 0.56], [1.62, 0.72], [0.58, 0.86], [-1.55, 0.93], [-2.05, 0.88], [-2.24, 0.74], [-2.26, 0.46]], 1.86, { t: 0.07, s: 0.07 });
+            body.add(new THREE.Mesh(lower, paint));
+            const canopy = extrudeProfile([[0.62, 0.84], [-0.02, 1.19], [-0.85, 1.23], [-1.6, 1.0], [-1.72, 0.9]], 1.46, { t: 0.06, s: 0.05 });
+            body.add(new THREE.Mesh(canopy, glass));
+            // spoilerläpp, tröskel och luftintag
+            const lip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 1.7), paint);
+            lip.position.set(-2.12, 0.93, 0); lip.rotation.z = -0.15;
+            body.add(lip);
+            for (const s of [-1, 1]) {
+                const sill = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.04), dark);
+                sill.position.set(-0.2, 0.36, s * 1.0);
+                const intake = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.04), dark);
+                intake.position.set(-1.05, 0.62, s * 0.99);
+                const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.16), paint);
+                mirror.position.set(0.45, 0.95, s * 0.98);
+                body.add(sill, intake, mirror);
+            }
+            const grille = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 1.1), dark);
+            grille.position.set(2.24, 0.36, 0);
+            body.add(grille);
+            // ljus
+            const headMat = new THREE.MeshBasicMaterial({ color: 0xeaf4ff });
+            const tailMat = new THREE.MeshBasicMaterial({ color: 0x8a0d0d });
+            for (const s of [-1, 1]) {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.36), headMat);
+                hl.position.set(2.0, 0.6, s * 0.66); hl.rotation.y = s * 0.35; hl.rotation.z = -0.28;
+                body.add(hl);
+            }
+            const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.7), tailMat);
+            tl.position.set(-2.25, 0.79, 0);
+            body.add(tl);
+            // nummerplåt (dysorna sitter bakom den)
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.5), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+            plate.position.set(-2.27, 0.56, 0);
+            body.add(plate);
+            // taxiskylt, lite mindre än på Krutgumman
+            const signTex = U.textTexture('TAXI', { w: 128, h: 48, bg: '#ffd400', color: '#111', font: '900 34px Barlow, Arial, sans-serif' });
+            const signMat = new THREE.MeshBasicMaterial({ map: signTex, color: 0xffffff });
+            const y = new THREE.MeshBasicMaterial({ color: 0xffd400 });
+            const sign = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.52), [y, y, new THREE.MeshLambertMaterial({ color: 0xffd400 }), signMat, signMat, signMat]);
+            sign.position.set(-0.55, 1.31, 0);
+            body.add(sign);
+            // hjul (lite större bak)
+            const wheels = [];
+            for (const [x, z, r] of [[1.38, -0.9, 0.35], [1.38, 0.9, 0.35], [-1.4, -0.9, 0.37], [-1.4, 0.9, 0.37]]) {
+                const w = wheel(r, 0.28, 0x2b2e33);
+                w.position.set(x, r, z);
+                car.add(w);
+                wheels.push(w);
+            }
+            // kallgasdysor: fyra under bilen, två bakåt
+            const nozzleMat = new THREE.MeshPhongMaterial({ color: 0x8c949e, shininess: 90 });
+            const down = [[1.55, 0.7], [1.55, -0.7], [-1.6, 0.7], [-1.6, -0.7]].map(([x, z]) => new THREE.Vector3(x, 0.26, z));
+            const rear = [new THREE.Vector3(-2.3, 0.5, 0.18), new THREE.Vector3(-2.3, 0.5, -0.18)];
+            for (const v of down) {
+                const n = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.08, 10), nozzleMat);
+                n.position.set(v.x, 0.29, v.z);
+                car.add(n);
+            }
+            // vanliga dörrar som svänger utåt
+            const doors = [];
+            for (const s of [-1, 1]) {
+                const hinge = new THREE.Group();
+                hinge.position.set(0.55, 0.62, s * 0.985);
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.48, 0.05), paint);
+                panel.position.set(-0.66, 0, 0);
+                const inner = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.02), new THREE.MeshLambertMaterial({ color: 0x2a2526 }));
+                inner.position.set(-0.66, 0, -s * 0.035);
+                hinge.add(panel, inner);
+                car.add(hinge);
+                doors.push({ hinge, s });
+            }
+            const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.5), new THREE.MeshBasicMaterial({ map: U.glowTexture('rgba(0,0,0,0.75)', 'rgba(0,0,0,0.55)'), transparent: true, depthWrite: false }));
+            shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04;
+            car.add(shadow);
+
+            return {
+                group: car, body, wheels, doors, headMat, tailMat, signMat, paint, shadow, roadster: true,
+                nozzles: { down, rear },
+                setDoors(p) { for (const d of doors) d.hinge.rotation.y = d.s * p * 1.05; },
+                setSign(lit, night) { signMat.color.setScalar(lit ? 1 : 0.45 + (1 - night) * 0.3); },
+                setBrake(on, night) { tailMat.color.setHex(on ? 0xff2a2a : night > 0.3 ? 0xc01818 : 0x8a0d0d); }
             };
         },
 

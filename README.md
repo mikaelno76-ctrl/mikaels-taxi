@@ -1,6 +1,6 @@
 # Mickels Taxi – Krutgumman 🚕
 
-Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Hälleforsnäs, Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
+Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Hälleforsnäs, Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget. Storvinsten är en röd Tesla Roadster med raketpaket som kan lyfta och landa på taken.
 
 Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller ljudfiler behövs.
 
@@ -8,6 +8,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 
 - **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
 - **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
+- **Välj förare** på startskärmen (knappen Förare / Byt förare) eller i menyn. Det finns fyra sparplatser, och varje förare har egen kassa, egna uppgraderingar, egna bilar och egna utmärkelser. Allt sparas i webbläsaren. En gammal sparning från före sparplatserna flyttas automatiskt till Förare 1.
 - **Välj stad** på startskärmen (Hälleforsnäs, Stockholm, Eskilstuna eller Karlstad) eller i menyn under "Stad". Man kan också länka direkt: `index.html#halleforsnas`, `index.html#karlstad`, `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
 - **Välj tid och årstid** på startskärmen: morgon, lunch, eftermiddag, kväll eller natt, och vinter, vår, sommar eller höst. När man byter årstid laddas stan om, eftersom träden och snön byggs när sidan laddas.
 - **Välj pass** i Eskilstuna: Vanligt pass eller **Nattkaos vid Pitcher's**.
@@ -18,7 +19,8 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | Dator | Mobil | Vad |
 |---|---|---|
 | W A S D / piltangenter | ◀ ▶ GAS BROMS | Köra, styra, bromsa, backa |
-| Mellanslag | ⚡ | Ludicrous-boost (drar mer batteri) |
+| Mellanslag | ⚡ | Ludicrous-boost (drar mer batteri). Med raketpaketet blir det kallgasboost |
+| J (håll) | RAKET | Raketlyft med Roadstern och raketpaketet. Gas och styrning fungerar i luften, broms saktar in |
 | F | Falkvingar | Öppna/stänga falkvingedörrarna |
 | H | Tuta | Tuta |
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
@@ -27,7 +29,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | K | Kika på reklamen | Slow motion mot närmaste reklamtavla |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
-| G | skiftnyckeln | Garaget & chefen |
+| G | skiftnyckeln (eller målstapeln) | Garaget & chefen |
 | Q | radioknappen | Byt radiokanal |
 | Esc | menyknappen | Inställningar, väder, tid, "kört fast?" |
 
@@ -46,12 +48,15 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 - **Karlstad (första utkastet):** Klarälven som delar sig vid Sandgrundsudden i västra och östra älvgrenen runt Tingvallaön, Vänern med holmar, Hammarö och Gubbholmen. Stora torget med Fredsmonumentet, Domkyrkan med koppartornet, Rådhuset med de två gjutjärnsörnarna, Stadshotellet med statyn Sola i Kallsta vid älven, Sandgrund Lars Lerin och Värmlands museum med pagodtaket, Östra bron med tolv stenvalv som lyser på kvällen, Karlstad C med ett regionaltåg, Inre hamn med Pråmkanalen, båtar och Löfbergs kaffeskrapa (med kaffedoft som stiger ur taket), Karlstad CCC, Tingvalla isstadion, Wermland Opera, Mariebergsskogen med får och minitåg, Löfbergs Arena, Karlstads universitet, Bergvik, Välsviken och Yttre hamnen med kranar och ett lastfartyg. Båtbussar kör ute på Vänern. Gator: E18, Norra och Östra infarten, Ullebergsleden, Kungsgatan, Tingvallagatan, Drottninggatan, Västra och Östra Torggatan, Västra bron, Klaraborgsbron, Tingvallabron och flera. Lägena bygger på riktiga koordinater, men kartan är förenklad och ihoptryckt, särskilt i ytterkanterna, och några gatunamn är påhittade. Flygresan går västerut på E18 mot Karlstad Airport (495 kr), och laddracet går på E18 från Våxnäs till Supercharger Bergvik.
 - **Nattkaos vid Pitcher's (Eskilstuna):** lördag natt 01:30–03:30 på sju riktiga minuter. Kön utanför Pitcher's på Kriebsensgatan tar aldrig slut, och resorna är korta (ibland bara 300 meter, för fulla människor går inte – de åker). Ungefär var femte kund dyker aldrig upp, och då får man 40 kr i bomkörningsavgift efter en stund. Andra kommer springande i sista sekunden. Ibland står två personer vid bilen som båda säger att de heter Axel. Spelet pausas, appen visar profilbilden eller adressen, och man väljer vem som får åka eller ställer en kontrollfråga. Fel person ger en enstjärnig recension från riktiga Axel. Under resan växer en mätare för illamående om man rycker, bromsar hårt, kör fort eller krockar. Stanna eller öppna falkvingarna (F) för frisk luft. Blir mätaren full kostar saneringen 250 kr. En del kunder byter adress mitt i resan. Efteråt kommer en sammanfattning och en titel, till exempel Axel-detektiven eller Saneringsmästare.
 - **Rivaldueller:** Bolt-ligan, Stockholm Kurir och City V.I.P. Först till målet vinner.
-- **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang.
+- **Garaget:** Ludicrous+, batteripack, Örby Gummi vinterdäck, chefens minikyl, Spiris-bokföring, tonade rutor och Supercharger-abonnemang. Varje kort visar vad nästa nivå ger, och garaget visar bilens toppfart, 0–80 km/h, räckvidd och grepp.
+- **Storvinsten – Tesla Roadster (12 000 kr):** låg, röd, ungefär dubbla accelerationen och högre toppfart. Den kan provköras i två minuter innan man har råd (en gång per fem minuter). Kunderna har egna repliker om Roadstern.
+- **Raketpaketet (6 000 + 9 000 kr, bara på Roadstern):** kallgasdysor under bilen och bakom nummerplåten. Håll J (eller RAKET) för att lyfta till drygt 25 meter. Platta tak går att landa och köra på. Sadeltak är hala, så bilen glider av. Landar man i vattnet blir det plask och bärgning för 350 kr. Tanken fylls på när bilen står på marken eller ett tak. Mellanslag ger kallgasboost på marken.
+- **Mål och belöningar:** panelen uppe till vänster visar nästa mål (först Roadstern, sedan raketpaketet) och hur mycket som fattas. När man får råd med något nytt kommer ett meddelande och garageknappen pulserar grönt. Tjugo utmärkelser ger pengabonus, till exempel Stammisföraren (10 körningar, +300 kr), Taklandning och Rikstäckande (kört i alla städer). Förartiteln går från Nybörjare till Legend bakom ratten efter hur mycket man har tjänat.
 - **Dag, natt och väder:** ett spelygn är 24 minuter. Det finns snöfall, regn och klart väder, snö på taken och kala vinterträd mellan november och mars.
 - **Ljud:** elmotorns visslande, däckbrus, vind, stadsbrus, måsar vid vattnet, kyrkklockor i Gamla stan, färjans mistlur och tutande bilister.
 - **Radio:** P-Krut Synthwave, Nattkanalen Lo-fi och Schlagerradion Söder, där tonarten höjs var 16:e takt.
 - **Reklam för Mickes egna projekt:** åtta reklamtavlor för Relationspiloten längs gator och kajer. Med "Kika på reklamen" (K) rullar Krutgumman i slow motion medan man läser, och man kan kopiera länken, dela den eller öppna sidan. Ibland åker ett par eller två vänner med (Sara & Jonas, Birgitta & Lars-Erik, Amira & Klara). Då pausar spelet för ett samtal i baksätet där man väljer vad Micke svarar, och samtalet slutar med hur de träffades. Det finns också radioreklam på P-Krut och reklam på sidan av SL-bussarna. Allt är märkt "Annons".
-- **Sparning:** pengar, betyg, uppgraderingar och mätarställning sparas i webbläsaren.
+- **Sparning:** pengar, betyg, uppgraderingar, bilar, utmärkelser och mätarställning sparas per förare i webbläsaren.
 
 ## Filkarta (för dig och dina AI-kollegor)
 
@@ -79,6 +84,9 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
 | `js/chargerace.js` | Laddracet: startgrid, rival-AI, placering, racepris | logik |
 | `js/ads.js` | Reklam: annonstexter, tavlornas platser, samtalen i baksätet, radiospots | text + logik |
+| `js/profiles.js` | Sparplatser: förare, skapa, byta och radera, flytta över gammal sparning | logik |
+| `js/garage.js` | Bilarna, Roadstern, raketpaketet, provkörning, mål, "du har råd", utmärkelser, titlar och garagets utseende | logik + gränssnitt |
+| `js/flight.js` | Höjdled: husens och takens höjd, raketlyft, taklandning, sadeltak, plask, gasmoln och kallgasljud | logik + grafik |
 | `js/partners.js` | Partnerställen: skyltfasaderna, ljuspelaren, partnerresorna, kupongen och demoläget | logik + grafik |
 | `js/scenario.js` | Särskilda pass, just nu Nattkaos vid Pitcher's: kön, utebliva kunder, Vem är Axel?, illamående, sammanfattning | logik (repliker i stadsfilen) |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
@@ -88,6 +96,8 @@ Tips: repliker och omdömen är bara text (fältet `quotes` i stadsfilen), så d
 **Lägga till en partners logotyp och erbjudande (Hälleforsnäs):** öppna `js/cities/halleforsnas.js` och leta upp `partners`. Lägg logotypen som en bild i mappen `img/partners/`, till exempel `img/partners/maestro.png` (gärna liggande, ungefär 4:1, med transparent eller enfärgad bakgrund), och skriv `logo: 'img/partners/maestro.png'`. När företagaren har sagt ja skriver man erbjudandet så här: `offer: { text: '10 % rabatt på valfri pizza', code: 'KRUT10', valid: 't.o.m. 31 mars 2027' }`. Utan `offer` får stället inga kuponger (utom i demoläget). Logotypen syns när spelet körs från en webbadress, till exempel GitHub Pages. Öppnar man `index.html` direkt som fil visar skylten namnet i stället, eftersom webbläsaren inte släpper in bilden i 3D-grafiken då. Använd bara namn och logotyp för ställen som har sagt ja.
 
 **Rätta Hälleforsnäs karta:** öppna `js/cities/halleforsnas.js`. Kartan är 2 400 × 2 800 m (x österut, y söderut). Ån är `RIVER`, dammen `DAMMEN`, sjön `TALLSJON` och järnvägen `RAIL` högst upp. Gator, hållplatser och landmärken fungerar som i Eskilstuna, och småhusområdena styrs av `districts` (`density` bestämmer hur mycket trädgård det blir mellan husen).
+
+**Ändra priser och raketfysik:** öppna `js/config.js`. `roadster` har pris, fart och acceleration, och `rocket` har priserna för raketpaketet, lyftkraft, hur länge tanken räcker, maxhöjd och bärgningsavgiften. Utmärkelserna och deras pengar finns i listan `AWARDS` i `js/garage.js`.
 
 **Rätta Karlstads karta:** öppna `js/cities/karlstad.js`. Älven är listorna `MAIN`, `WEST` och `EAST` högst upp (mittlinje och halv bredd i meter). Vänern, Inre hamn, Mariebergsviken och Pråmkanalen finns under `lakes`. Gator, hållplatser och landmärken fungerar som i Eskilstuna.
 

@@ -362,3 +362,103 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--taxi); }
   .ad-img { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .toast, .offer-card, .charge-btn.low, #ad-peek, #ad-chip, .ad-card-in, .convo-line { animation: none; } #area { transition: none; } }
+
+/* ---------- Förare och sparplatser ---------- */
+.driver-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 20px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255, 212, 0, 0.35); background: rgba(255, 212, 0, 0.06); text-align: left; }
+.driver-who { display: flex; flex-direction: column; min-width: 0; }
+.driver-who small { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.8px; }
+.driver-who b { font: 800 20px/1.1 var(--fc); }
+#driver-meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.driver-swap { flex: none; font-weight: 700; font-size: 13px; color: var(--taxi); border: 1px solid rgba(255, 212, 0, 0.4); border-radius: 999px; padding: 6px 12px; }
+#profiles { z-index: 56; }
+#prof-list { display: grid; gap: 10px; }
+.prof { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #141922; flex-wrap: wrap; }
+.prof.on { border-color: var(--taxi); box-shadow: 0 0 0 1px var(--taxi) inset; }
+.prof-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 220px; }
+.prof-who b { font: 800 21px/1.1 var(--fc); }
+.prof-who small { color: var(--muted); font-size: 13px; }
+.prof-btns { display: flex; gap: 8px; align-items: center; }
+.prof-tag { color: var(--taxi); font-weight: 800; font-size: 13px; padding: 0 6px; }
+.prof-del { color: #ffb3bb; font-size: 13px; font-weight: 700; padding: 10px 10px; min-height: 44px; border-radius: 10px; }
+.prof-del.armed { background: rgba(255, 77, 94, 0.2); }
+.prof-new { display: flex; gap: 10px; margin-top: 14px; }
+.prof-new input { flex: 1; background: #141922; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 16px; min-height: 44px; }
+.btn-primary.small { font-size: 15px; padding: 9px 18px; min-height: 44px; box-shadow: none; }
+.btn-ghost.small { font-size: 14px; padding: 8px 14px; }
+.btn-primary:disabled { background: #2a3039; color: #6c7682; cursor: default; }
+@media (max-height: 520px) { .driver-chip { margin-top: 10px; padding: 6px 12px; } .driver-who b { font-size: 17px; } #driver-meta { display: none; } }
+
+/* ---------- Mål i panelen ---------- */
+.goal { display: block; width: 100%; margin-top: 8px; text-align: left; }
+.goal-top { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+#goal-num { font-variant-numeric: tabular-nums; color: var(--ink); }
+.goal-bar { display: block; height: 5px; margin-top: 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#goal-fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c8102e, #ff6a5c); transition: width 0.4s; }
+.goal.ready #goal-fill { background: var(--green); }
+.goal.ready #goal-name { color: var(--green); }
+.goal.test #goal-fill { background: var(--taxi); }
+.goal.test #goal-name { color: var(--taxi); }
+
+/* ---------- Garaget pulserar när man har råd ---------- */
+#b-shop { position: relative; }
+#b-shop.ready { border-color: var(--green); animation: shopPulse 1.4s ease-in-out infinite; }
+#b-shop.ready::after { content: ''; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+@keyframes shopPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(54, 214, 124, 0.0); } 50% { box-shadow: 0 0 0 6px rgba(54, 214, 124, 0.25); } }
+
+/* ---------- Kallgasmätare och raketknapp ---------- */
+.gas { display: flex; align-items: center; gap: 8px; font: 700 12px var(--fc); color: #cfe8ff; letter-spacing: 0.4px; }
+#gas-alt { min-width: 44px; font-variant-numeric: tabular-nums; }
+.gas-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#gas-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #9fd4ff, #ffffff); transition: width 0.1s; }
+.gas.low #gas-fill { background: #ffb35c; }
+.gas.fly #gas-alt { color: #fff; }
+.t-rocket { position: absolute; right: 5px; bottom: 214px; width: 64px; height: 64px; font: 800 12px var(--fc); letter-spacing: 1px; background: rgba(200, 16, 46, 0.35); border-color: rgba(255, 120, 120, 0.6); }
+@media (max-height: 520px) { .t-rocket { bottom: 178px; right: 6px; width: 54px; height: 54px; } }
+
+/* ---------- Utmärkelse ---------- */
+.toast.award { border-color: var(--taxi); background: linear-gradient(180deg, rgba(60, 48, 0, 0.92), rgba(18, 22, 30, 0.94)); padding: 10px 22px 12px; }
+.award-kicker { font: 800 11px var(--fc); letter-spacing: 1.6px; text-transform: uppercase; color: var(--taxi); }
+.award-name { font: 800 22px/1.1 var(--fc); color: #fff; margin-top: 2px; }
+.award-desc { font-size: 13px; color: #e6dca8; }
+
+/* ---------- Garaget ---------- */
+#shop .modal-card { width: min(820px, 100%); }
+#shop-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.car-card { background: #141922; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.car-card.on { border-color: rgba(255, 212, 0, 0.6); }
+.car-card.hero { background: linear-gradient(160deg, rgba(200, 16, 46, 0.32), rgba(20, 25, 34, 0.95) 62%); border-color: rgba(255, 106, 92, 0.55); }
+.car-card.rocket { background: linear-gradient(160deg, rgba(120, 180, 255, 0.16), rgba(20, 25, 34, 0.95) 62%); }
+.car-card.locked { opacity: 0.62; }
+.car-kicker { font: 700 11.5px var(--fc); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.car-card.hero .car-kicker { color: #ff9a8f; }
+.car-card h3 { font: 800 24px/1.05 var(--fc); }
+.car-card p { font-size: 14px; color: #c8d0da; flex: 1; }
+.car-next { color: #cfe8ff; font-size: 13px; }
+.car-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.car-price { font: 800 22px var(--fc); color: var(--green); margin-right: auto; }
+.car-tag { font-weight: 800; color: var(--taxi); font-size: 14px; margin-right: auto; }
+.car-tag.dim { color: var(--muted); }
+.car-prog { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.car-prog i { display: block; height: 100%; background: linear-gradient(90deg, #c8102e, #ff6a5c); }
+.shop-h { font: 800 20px var(--fc); margin: 20px 0 10px; }
+.shop-h small { font: 600 13px var(--fb); color: var(--muted); margin-left: 6px; }
+#shop-stats { background: #11151c; border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px 12px; margin-top: 12px; }
+#shop-stats .shop-h { margin: 10px 0 6px; font-size: 17px; }
+.stat-row { display: grid; grid-template-columns: 92px 1fr 86px; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.stat-k { color: var(--muted); }
+.stat-v { text-align: right; font-variant-numeric: tabular-nums; }
+.stat-bar { height: 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.stat-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), #9fd4ff); }
+.up.can { border-color: rgba(54, 214, 124, 0.45); }
+.up-next { color: #9fe7bf; font-size: 13px; }
+#shop-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; }
+.aw { border: 1px dashed rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; color: var(--muted); }
+.aw b { font: 700 15px/1.15 var(--fc); color: #aeb7c2; }
+.aw span { font-size: 12.5px; }
+.aw small { font-weight: 700; font-size: 12px; color: #7f8a96; }
+.aw.done { border: 1px solid rgba(255, 212, 0, 0.5); background: rgba(255, 212, 0, 0.07); }
+.aw.done b { color: var(--taxi); }
+.aw.done b::before { content: '★ '; }
+.aw.done small { color: var(--green); }
+#shop-title { margin: -4px 0 10px; }
+@media (prefers-reduced-motion: reduce) { #b-shop.ready { animation: none; } }

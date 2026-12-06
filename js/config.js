@@ -30,6 +30,39 @@ MT.CFG = {
         width: 2.0
     },
 
+    // --- Tesla Roadster (storvinsten i garaget) ---
+    roadster: {
+        price: 12000,             // kr
+        maxSpeed: 34,             // m/s (122 km/h)
+        accel: 16.5,              // m/s² – ungefär dubbla Krutgummans
+        brake: 22,
+        reverseMax: 8,
+        drag: 0.1,
+        steerRate: 2.35,
+        grip: 10,
+        snowGrip: 5.2,
+        boostMul: 1.32,
+        drainMul: 0.85,           // lättare bil, längre räckvidd
+        testDrive: 120            // sekunder för en provkörning
+    },
+
+    // --- Raketpaketet (kallgasdysor, bara på Roadstern) ---
+    rocket: {
+        prices: [6000, 9000],     // nivå 1 och 2
+        gravity: 12,              // m/s²
+        lift: [0, 17.5, 19.5],    // lyftkraft per nivå
+        burn: [0, 2.3, 3.4],      // sekunder full gas innan tanken är tom
+        regen: [0, 0.14, 0.2],    // tanken fylls så här mycket per sekund på marken
+        maxAlt: 26,               // meter – högre än så räcker inte trycket
+        boostAcc: 2.3,            // kallgasboost på marken (Mellanslag)
+        boostDrain: 0.28,
+        airSteer: 1.4,
+        airThrust: 5,
+        airBrake: 7,
+        hardLanding: 13,          // m/s – hårdare än så känns i ryggen
+        splashFee: 350            // kr för bärgning ur vattnet
+    },
+
     // --- Batteri ---
     battery: {
         drainPerMeter: 0.0105,    // % per meter

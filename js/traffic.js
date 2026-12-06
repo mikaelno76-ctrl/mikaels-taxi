@@ -90,7 +90,7 @@
                     const dx = P.x - c.rx, dy = P.y - c.ry;
                     const ahead = dx * hx + dy * hy, lat = Math.abs(-dx * hy + dy * hx);
                     let blockedByPlayer = false;
-                    if (ahead > 0 && ahead < c.L / 2 + 13 && lat < 3.4) { target = 0; blockedByPlayer = true; }
+                    if (ahead > 0 && ahead < c.L / 2 + 13 && lat < 3.4 && !(P.z > 2)) { target = 0; blockedByPlayer = true; }
                     if (c.stopT > 0) { c.stopT -= dt; target = 0; }
                     const acc = target > c.v ? 2.2 : 9;
                     c.v += U.clamp(target - c.v, -acc * dt, acc * dt);
@@ -119,7 +119,7 @@
                     c.mesh.rotation.y = -c.h;
                     c.mesh.visible = dP < fogFar + 100;
                     // kollision med spelaren (bilen som en linje)
-                    if (dP < 12) {
+                    if (dP < 12 && !(P.z > 1.6)) {   // en flygande Roadster krockar inte
                         const fx = Math.cos(c.h), fy = Math.sin(c.h);
                         const half = c.L / 2 - 0.6;
                         const q = U.segDist(P.x, P.y, c.rx - fx * half, c.ry - fy * half, c.rx + fx * half, c.ry + fy * half);
