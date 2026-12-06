@@ -1,6 +1,6 @@
 # Mickels Taxi – Krutgumman 🚕
 
-Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
+Kör Mickes svarta Tesla Model X ("Krutgumman", 43 000 mil på mätaren) genom ett vintrigt Stockholm – eller Hälleforsnäs, Eskilstuna eller Karlstad – i 3D. Ta resor som i förarappen, få betyg och dricks, ladda vid Superchargers, duellera mot rivaltaxibolag och uppgradera bilen i garaget.
 
 Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller ljudfiler behövs.
 
@@ -8,9 +8,10 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 
 - **Direkt i webbläsaren:** öppna `index.html` (dubbelklick fungerar, ingen server behövs).
 - **Via GitHub Pages:** Settings → Pages → Branch `main` / root. Då får spelet en egen länk.
-- **Välj stad** på startskärmen (Stockholm, Eskilstuna eller Karlstad) eller i menyn under "Stad". Man kan också länka direkt: `index.html#karlstad`, `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
+- **Välj stad** på startskärmen (Hälleforsnäs, Stockholm, Eskilstuna eller Karlstad) eller i menyn under "Stad". Man kan också länka direkt: `index.html#halleforsnas`, `index.html#karlstad`, `index.html#eskilstuna` eller `index.html#stockholm`. Pengar, betyg, uppgraderingar och batteri följer med mellan städerna, och bilen står kvar där du lämnade den i varje stad.
 - **Välj tid och årstid** på startskärmen: morgon, lunch, eftermiddag, kväll eller natt, och vinter, vår, sommar eller höst. När man byter årstid laddas stan om, eftersom träden och snön byggs när sidan laddas.
 - **Välj pass** i Eskilstuna: Vanligt pass eller **Nattkaos vid Pitcher's**.
+- **Demoläge för säljmöten:** `index.html?demo#halleforsnas` visar exempelerbjudanden hos partnerställena i Hälleforsnäs, så att en företagare kan se hur det skulle se ut innan något är bestämt. Kupongerna är då märkta EXEMPEL och koderna börjar på DEMO-.
 
 ### Kontroller
 
@@ -22,7 +23,7 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 | H | Tuta | Tuta |
 | Enter / N | Acceptera / Avböj | Svara på en ny resa |
 | R | flaggknappen | Utmana en rivaltaxi |
-| L | Snabbladda / Ladda (kontaktikonen) | Laddracet (222:an i Stockholm, Folkparksvägen i Eskilstuna, E18 i Karlstad) |
+| L | Snabbladda / Ladda (kontaktikonen) | Laddracet (222:an i Stockholm, Folkparksvägen i Eskilstuna, E18 i Karlstad, Flensvägen i Hälleforsnäs) |
 | K | Kika på reklamen | Slow motion mot närmaste reklamtavla |
 | C | kameraknappen | Bakom bilen → helikopter → förarplats |
 | M | kartknappen (eller tryck på minikartan) | Stora kartan |
@@ -32,6 +33,8 @@ Allt – grafik, ljud och musik – genereras i webbläsaren. Inga bild- eller l
 
 ## Vad finns i spelet
 
+- **Hälleforsnäs (första utkastet, först i listan):** bruksorten där Micke bor. Bruket med Kolhuset (Kolhusteatern), Gjuteriet med den höga skorstenen, Gjuterimuseet, Jürss mejeri, herrgården med flaggstången, kyrkan, skolan, Edströmsvallen med Brukets blå, stationen där ett tåg passerar med blinkande bomfällning, Bruksdammen med kanotbana och spång, Hälleforsån, Tallsjöbadet med brygga och Torget med Coop, Folkets hus och Centrumhuset. Huvuddelen av husen är småhus och villor med trädgårdar, och runt byn finns skog, åkrar och gårdar. Kunden kan vilja till Flen, Harpsund eller Skavsta (flygresan, 1 150 kr). Passet börjar hemma på uppfarten, där det finns en egen laddare för 1,20 kr/kWh. Laddracet går från Flensvägen till laddstolparna vid Bruket. Kartan bygger på beskrivningar och turistkartan från 2022, inte på uppmätta koordinater, så den ska rättas med Mickes foton och lokalkännedom.
+- **Partnerställen i Hälleforsnäs:** Maestro Pizzeria (och Hälleforsnäs Livs), Bruksrestaurangen med Pizzabageri Femhundra Grader och Frk Larssons Café. De har riktiga skyltfasader med markis, uteservering, parasoller, blomlådor och ljusslinga. Ungefär var fjärde resa går till ett partnerställe. När man kör dit lyser skylten och en ljuspelare pulserar över stället, och resan har märket "Erbjudande vid 5 ★" när stället har ett erbjudande. Kommer man fram med fem stjärnor visas en kupong med kod som man kan kopiera och visa i kassan. Kupongerna sparas i webbläsaren (de 20 senaste).
 - **Stockholm:** Gamla stan, Södermalm, Norrmalm/City, Östermalm, Vasastan, Kungsholmen, Djurgården, Skeppsholmen, Långholmen, Solna, Hagastaden, Gärdet, Liljeholmen, Johanneshov, Hammarby sjöstad och Nacka med Nyckelviken. Över 12 000 hus med fönster som tänds på kvällen.
 - **Eskilstuna (första utkastet):** Eskilstunaån med forsarna vid Tunafors och Faktoriholmarna, Klosters kyrka med sina två 62 meter höga torn i Stadsparken, Fors kyrka med barockspiran, Rademachersmedjornas röda smedjor, Eskilstuna C med ett regionaltåg vid perrongen, Fristadstorget med fontänen, Stadshuset, Stadshotellet, Munktellstaden med museet, skorstenen och Munktellarenan, Stadsmuseet på Faktoriholmarna, Gamla staden kring Köpmangatan, Tunavallen med strålkastare, Parken Zoo (berg-och-dalbana, karusell och giraffer), Tuna Park och ReTuna. Gator: E20, Västerleden, Folkparksvägen, Kungsgatan, Drottninggatan, Hamngatan, Rademachergatan, Nybron, Strandgatan, Västergatan, Mälarvägen, Torshällavägen med flera. Lägena bygger på riktiga koordinater, men kartan är förenklad och lite ihoptryckt, så gatorna går ungefär rätt men inte exakt. Flygresan går österut på E20 mot Arlanda (1 890 kr), och laddracet går från Folkparksvägen till Supercharger Tuna Park.
 - **Landmärken i Stockholm:** Stadshuset med tre kronor, Slottet, Storkyrkan, Tyska kyrkan, Riddarholmskyrkan, Riksdagen, Hötorgsskraporna, glasobelisken på Sergels torg, Katarinahissen, Globen, Kaknästornet, Gröna Lund (fritt fall, pariserhjul, berg-och-dalbana), Vasamuseets master, af Chapman, Kastellet och Nationalarenan.
@@ -59,6 +62,7 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/config.js` | Alla siffror: fart, batteri, priser, start, dimma | vem som helst |
 | `js/cities/stockholm.js` | Stockholm: öar, gator, parker, hållplatser, laddare, färjor, landmärken, repliker | grafik (Claude) |
 | `js/cities/eskilstuna.js` | Eskilstuna: ån, gator, parker, hållplatser, laddare, landmärken, repliker | grafik (Claude) |
+| `js/cities/halleforsnas.js` | Hälleforsnäs: ån, dammen, sjöarna, järnvägen, gator, småhusområden, hållplatser, laddare, partnerställen, landmärken, repliker | grafik (Claude) |
 | `js/cities/karlstad.js` | Karlstad: älvgrenarna, Vänern, gator, parker, hållplatser, laddare, landmärken, repliker | grafik (Claude) |
 | `js/city.js` | Väljer stad (startskärmen, menyn eller `#karlstad` i adressen) | rör sällan |
 | `js/grid.js` | Rutnät för kollision, hus- och trädplacering | grafik |
@@ -75,10 +79,15 @@ Varje del ligger i en egen fil, så att man kan be en AI ändra en sak åt gång
 | `js/game.js` | Körfysik, resor, betyg, dueller, laddning, kamera, sparning | logik |
 | `js/chargerace.js` | Laddracet: startgrid, rival-AI, placering, racepris | logik |
 | `js/ads.js` | Reklam: annonstexter, tavlornas platser, samtalen i baksätet, radiospots | text + logik |
+| `js/partners.js` | Partnerställen: skyltfasaderna, ljuspelaren, partnerresorna, kupongen och demoläget | logik + grafik |
 | `js/scenario.js` | Särskilda pass, just nu Nattkaos vid Pitcher's: kön, utebliva kunder, Vem är Axel?, illamående, sammanfattning | logik (repliker i stadsfilen) |
 | `lib/three.min.js` | three.js r149 (3D-motorn) | rör ej |
 
 Tips: repliker och omdömen är bara text (fältet `quotes` i stadsfilen), så där kan man lägga till egna utan att kunna programmera.
+
+**Lägga till en partners logotyp och erbjudande (Hälleforsnäs):** öppna `js/cities/halleforsnas.js` och leta upp `partners`. Lägg logotypen som en bild i mappen `img/partners/`, till exempel `img/partners/maestro.png` (gärna liggande, ungefär 4:1, med transparent eller enfärgad bakgrund), och skriv `logo: 'img/partners/maestro.png'`. När företagaren har sagt ja skriver man erbjudandet så här: `offer: { text: '10 % rabatt på valfri pizza', code: 'KRUT10', valid: 't.o.m. 31 mars 2027' }`. Utan `offer` får stället inga kuponger (utom i demoläget). Logotypen syns när spelet körs från en webbadress, till exempel GitHub Pages. Öppnar man `index.html` direkt som fil visar skylten namnet i stället, eftersom webbläsaren inte släpper in bilden i 3D-grafiken då. Använd bara namn och logotyp för ställen som har sagt ja.
+
+**Rätta Hälleforsnäs karta:** öppna `js/cities/halleforsnas.js`. Kartan är 2 400 × 2 800 m (x österut, y söderut). Ån är `RIVER`, dammen `DAMMEN`, sjön `TALLSJON` och järnvägen `RAIL` högst upp. Gator, hållplatser och landmärken fungerar som i Eskilstuna, och småhusområdena styrs av `districts` (`density` bestämmer hur mycket trädgård det blir mellan husen).
 
 **Rätta Karlstads karta:** öppna `js/cities/karlstad.js`. Älven är listorna `MAIN`, `WEST` och `EAST` högst upp (mittlinje och halv bredd i meter). Vänern, Inre hamn, Mariebergsviken och Pråmkanalen finns under `lakes`. Gator, hållplatser och landmärken fungerar som i Eskilstuna.
 

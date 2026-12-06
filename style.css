@@ -199,6 +199,18 @@ kbd { font: 800 11px var(--fb); background: rgba(0, 0, 0, 0.18); border-radius: 
 #trip-sick b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #36d67c, #ffd400 60%, #ff4d5e); transition: width 0.2s; }
 #trip-sick.hot span { color: #ff8b97; }
 .badge.drunk { background: rgba(255, 179, 92, 0.18); color: #ffc98a; }
+.badge.partner { background: rgba(255, 212, 0, 0.2); color: #ffe066; }
+/* Erbjudande från en lokal partner efter en femstjärnig resa */
+#coupon { position: absolute; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 5, 8, 0.62); }
+.coupon-card { width: min(420px, 100%); max-height: 92vh; overflow-y: auto; background: #0e1218; border: 1px solid var(--line); border-radius: 22px; padding: 18px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); margin-bottom: var(--safe-b); }
+.coupon-kicker { font: 700 12px var(--fb); color: var(--taxi); letter-spacing: 0.04em; }
+.coupon-head { margin: 12px auto 8px; padding: 14px 10px; border-radius: 14px; background: var(--cp-bg); color: var(--cp-fg); border: 3px solid var(--cp-ac); font: 800 26px var(--fc); letter-spacing: 0.04em; text-transform: uppercase; }
+.coupon-head img { display: block; max-width: 100%; max-height: 90px; margin: 0 auto; }
+.coupon-lead { margin: 10px 0 4px; color: var(--muted); font: 500 14px var(--fb); }
+.coupon-offer { margin: 4px 0 12px; color: var(--ink); font: 800 22px var(--fb); line-height: 1.2; }
+.coupon-code { display: inline-block; margin-bottom: 10px; padding: 8px 16px; border: 2px dashed var(--cp-ac); border-radius: 10px; color: var(--ink); font: 800 22px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; }
+.coupon-fine { margin: 4px 0 14px; color: var(--muted); font: 500 12px var(--fb); }
+.coupon-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .mode-pick button { text-align: left; padding: 10px 14px 11px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); }
 .mode-pick button b { display: block; font: 800 17px/1.15 var(--fc); }

@@ -456,18 +456,26 @@
     // Kulisser utanför kartan så att stan inte tar slut vid horisonten
     function outskirts(map, extLand, lakes, buildings, trees) {
         const rng = U.rng(4242);
+        const O = map.outskirts || {};
         const isLand = (x, y) => extLand.some((p) => U.pointInPoly(x, y, p)) && !lakes.some((l) => U.pointInPoly(x, y, l.pts));
         let tries = 0;
         while (tries++ < 9000) {
             const x = -800 + rng() * (map.W + 1600), y = -800 + rng() * (map.H + 1600);
             const inside = x > -10 && y > -10 && x < map.W + 10 && y < map.H + 10;
             if (inside || !isLand(x, y)) continue;
-            if (rng() < 0.45) {
+            if (rng() < (O.buildings ?? 0.45)) {
+                if (O.h) {
+                    // landsbygd: små gårdar och villor
+                    const w = O.size[0] + rng() * (O.size[1] - O.size[0]), d = O.size[0] + rng() * (O.size[1] - O.size[0]);
+                    if (!isLand(x + w, y + d)) continue;
+                    buildings.push({ x, y, w, d, h: O.h[0] + rng() * (O.h[1] - O.h[0]), col: U.pick(rng, O.cols), roof: U.pick(rng, O.roofs), style: 2, pitched: 2 + rng() * 1.6 });
+                    continue;
+                }
                 const w = 14 + rng() * 22, d = 14 + rng() * 22;
                 if (!isLand(x + w, y + d)) continue;
                 buildings.push({ x, y, w, d, h: 9 + rng() * (rng() < 0.12 ? 50 : 18), col: U.pick(rng, ['#c9c3b8', '#d8c9ae', '#a3b1bd', '#b98c5a', '#e3dccd', '#8f4a36']), roof: '#3e4248', style: rng() < 0.3 ? 1 : 0, pitched: 0 });
             } else {
-                for (let k = 0; k < 4; k++) trees.push({ x: x + rng() * 20, y: y + rng() * 20, s: 0.9 + rng() * 0.6, kind: rng() < 0.6 ? 1 : 0 });
+                for (let k = 0; k < (O.trees || 4); k++) trees.push({ x: x + rng() * 20, y: y + rng() * 20, s: 0.9 + rng() * 0.6, kind: rng() < 0.6 ? 1 : 0 });
             }
         }
     }

@@ -394,7 +394,7 @@
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
             this.realDt = dt;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma || !!this.coupon;
             if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
@@ -969,6 +969,7 @@
             let stars = 5 - 0.7 * T.collisions - (late ? 0.6 : 0) + st.starBonus;
             stars = Math.round(U.clamp(stars, 1, 5));
             if (T.starCap) stars = Math.min(stars, T.starCap);
+            T.stars = stars;
             const tip = T.noTip ? 0 : stars >= 5 ? T.fare * 0.15 * st.tipMul : stars === 4 ? T.fare * 0.06 * st.tipMul : 0;
             const bonus = late ? 0 : CFG.fare.speedBonus;
             const total = Math.round(T.fare + tip + bonus + st.flat);

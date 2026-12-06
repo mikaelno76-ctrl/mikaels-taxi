@@ -110,7 +110,7 @@
             const pick = $('city-pick');
             if (pick) {
                 pick.textContent = '';
-                for (const C of Object.values(MT.CITIES)) {
+                for (const C of Object.values(MT.CITIES).sort((a, b) => (a.order ?? 50) - (b.order ?? 50))) {
                     const b = document.createElement('button');
                     b.type = 'button';
                     b.className = C.id === MT.CITY.id ? 'on' : '';
@@ -125,7 +125,7 @@
             const seg = $('m-city');
             if (seg) {
                 seg.textContent = '';
-                for (const C of Object.values(MT.CITIES)) {
+                for (const C of Object.values(MT.CITIES).sort((a, b) => (a.order ?? 50) - (b.order ?? 50))) {
                     const b = document.createElement('button');
                     b.textContent = C.name;
                     b.className = C.id === MT.CITY.id ? 'on' : '';
@@ -387,6 +387,7 @@
             if (o.dest.kind === 'airport') badge(MT.CITY.airport.badge || 'Flyg', 'air');
             if (o.passenger.couple) badge('2 personer', 'night');
             if (o.passenger.drunk) badge(o.passenger.drunk > 0.8 ? 'Mycket glad' : 'Berusad', 'drunk');
+            if (o.dest.partner && MT.Partners && MT.Partners.offerFor(o.dest.partner)) badge('Erbjudande vid 5 ★', 'partner');
             $('offer-pass').textContent = o.passenger.name + ' ' + fmtStars(o.passenger.rating);
             $('offer-pick').textContent = o.pickup.name;
             $('offer-pick-meta').textContent = Math.max(1, Math.round(o.toPickLen / 11 / 60)) + ' min · ' + U.km(o.toPickLen) + ' bort';
