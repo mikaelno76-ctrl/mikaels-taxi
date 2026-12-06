@@ -126,6 +126,7 @@
             if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
             this.refreshSurge();
             this.lastHourInt = Math.floor(this.S.hour);
+            if (window.Tratt) Tratt.steg('start');
         },
 
         resize() {
@@ -880,6 +881,7 @@
                 this.passenger.userData.arm.rotation.z = Math.sin(this.time * 8) * 0.3;
                 if (d < 20 && sp < 2.5) {
                     T.phase = 'boarding'; T.t = 0;
+                    if (window.Tratt) Tratt.steg('kund_1');
                     P.lock = 3.2;
                     this.doorsTarget = 1; MT.Audio.wings(true);
                     T.from = this.passenger.position.clone();
@@ -956,6 +958,13 @@
             MT.UI.toast(parts.join(' · '), '', 4);
             MT.Audio.say(MT.PASSENGERS.thanks[Math.floor(this.rng() * MT.PASSENGERS.thanks.length)], { voice: T.passenger.voice, pitch: T.passenger.pitch });
             this.save();
+            // Anonym statistik: hur många körningar man hinner den här gången
+            this.sessionRides = (this.sessionRides || 0) + 1;
+            if (window.Tratt) {
+                Tratt.steg('lamning_1');
+                if (this.sessionRides >= 3) Tratt.steg('lamning_3');
+                if (this.sessionRides >= 10) Tratt.steg('lamning_10');
+            }
             if (MT.Feedback) MT.Feedback.afterRide(stars, T.passenger);
         },
 

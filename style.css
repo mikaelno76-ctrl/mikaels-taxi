@@ -53,6 +53,7 @@ select { background: #141922; color: var(--ink); border: 1px solid var(--line); 
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 26px auto 0; max-width: 360px; text-align: left; font-size: 14px; color: var(--muted); }
 .keys b { color: var(--ink); font-weight: 700; }
 @media (pointer: coarse) { .keys { display: none; } }
+.start-privacy { margin: 18px auto 0; max-width: 360px; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: .75; }
 
 /* ---------- HUD ---------- */
 #hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
