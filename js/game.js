@@ -9,18 +9,15 @@
     const UPGRADES = [
         { id: 'ludicrous', name: 'Ludicrous+ Elmotorer', desc: 'Högre toppfart och råare acceleration från rödljusen. Passagerarna tappar hattarna.', cost: 350, max: 3 },
         { id: 'battery', name: '100D Batteripack & Värmepump', desc: '20 % lägre förbrukning per nivå – perfekt för 12-timmarspass i minusgrader.', cost: 300, max: 3 },
-        { id: 'tires', name: 'Örby Gummi – nya vinterdäck', desc: 'Sitter som klister i kurvorna runt Söder och Kungsholmen, även i snömodd.', cost: 250, max: 3 },
+        { id: 'tires', name: 'Örby Gummi – nya vinterdäck', desc: 'Sitter som klister i kurvorna runt stan, även i snömodd.', cost: 250, max: 3 },
         { id: 'cooler', name: 'Chefens Minikyl: Soppshake & Dubbelkaffe', desc: '50/50 Xtra & Änglamark plus soppshake ger gladare chef och +25 % dricks.', cost: 400, max: 3 },
         { id: 'spiris', name: 'Spiris Automat-Bokföring i Bilen', desc: 'Ingen uppskjuten bokföring! +60 kr i avdragsbonus per körning.', cost: 500, max: 2 },
         { id: 'tint', name: 'Tonade rutor & ambientbelysning', desc: 'Passagerarna slappnar av. +0,15 stjärnor på varje omdöme.', cost: 320, max: 2 },
         { id: 'sc', name: 'Supercharger-abonnemang', desc: '25 % lägre laddpris på alla stationer per nivå.', cost: 450, max: 2 }
     ];
 
-    const RIVALS = [
-        { name: 'Bolt-ligan', color: '#10b981', kind: 'suv' },
-        { name: 'Stockholm Kurir', color: '#f97316', kind: 'sedan' },
-        { name: 'City V.I.P.', color: '#8b5cf6', kind: 'suv' }
-    ];
+    const RIVAL_LOOK = [{ color: '#10b981', kind: 'suv' }, { color: '#f97316', kind: 'sedan' }, { color: '#8b5cf6', kind: 'suv' }];
+    const RIVALS = (MT.CITY.rivals || ['Bolt-ligan', 'Kurirtaxi', 'City V.I.P.']).map((name, i) => Object.assign({ name }, RIVAL_LOOK[i % RIVAL_LOOK.length]));
 
     const G = (MT.Game = {
         input: { up: false, down: false, left: false, right: false, boost: false, horn: false },
@@ -31,6 +28,9 @@
         // ================= Start =================
         async boot() {
             this.loadSettings();
+            MT.UI.cityPicker();
+            MT.UI.startOptions(this);
+            document.title = 'Mickels Taxi – ' + MT.CITY.name;
             const q = $('opt-quality');
             q.value = this.settings.quality || 'auto';
             $('opt-voices').checked = MT.Audio.voices;
@@ -50,14 +50,17 @@
             this.resize();
 
             const prog = (t, p) => MT.UI.loading(t, p);
-            prog('Ritar upp Stockholm…', 0.08); await U.nextFrame();
+            prog('Ritar upp ' + MT.CITY.name + '…', 0.08); await U.nextFrame();
             this.grid = MT.Grid.build(MT.MAP);
             prog('Kopplar ihop gator och korsningar…', 0.18); await U.nextFrame();
             this.graph = MT.RoadGraph.build(MT.MAP.roads);
+            // årstid: vald på startskärmen, annars samma som i verkligheten
             const month = new Date().getMonth();
-            this.winter = month >= 10 || month <= 2;
+            const real = month >= 10 || month <= 2 ? 'winter' : month <= 4 ? 'spring' : month <= 7 ? 'summer' : 'autumn';
+            this.season = ['winter', 'spring', 'summer', 'autumn'].includes(this.settings.season) ? this.settings.season : real;
+            this.winter = this.season === 'winter';
             let step = 0.22;
-            this.world = await MT.World.build(this.scene, this.grid, this.graph, { quality, winter: this.winter }, (t) => { step += 0.09; prog(t, Math.min(0.9, step)); });
+            this.world = await MT.World.build(this.scene, this.grid, this.graph, { quality, winter: this.winter, season: this.season }, (t) => { step += 0.09; prog(t, Math.min(0.9, step)); });
 
             prog('Polerar Krutgumman…', 0.92); await U.nextFrame();
             this.car = MT.Vehicles.makeModelX();
@@ -69,12 +72,14 @@
             this.sea = MT.Traffic.buildSea(this.scene, MT.MAP);
             this.sea.hornCb = (d, n) => {
                 MT.Audio.ferryHorn(d, n);
-                if (this.started && d < 2200) MT.UI.toast(n > 1 ? 'Finlandsfärjan tutar – avgång mot Helsingfors' : 'Finlandsfärjan anländer till Stadsgården');
+                const ft = MT.CITY.ferryToasts;
+                if (this.started && d < 2200 && ft) MT.UI.toast(n > 1 ? ft.leave : ft.arrive);
             };
             this.buildMarkers();
             this.buildChargers();
             this.buildRivals();
             this.buildChargeRace();
+            this.buildAds();
             this.routeMesh = null;
 
             this.newState();
@@ -97,7 +102,7 @@
             this.S = {
                 money: CFG.startMoney, odo: CFG.startOdometerKm, rides: 0, rating: CFG.startRating, ratingN: 60, earned: 0,
                 hour: CFG.startHour, day: 1, weather: this.winter ? 'snow' : 'clear', weatherMode: 'auto', weatherT: 4, snowCover: this.winter ? 0.6 : 0, temp: this.winter ? -3 : 12,
-                P: { x: CFG.startPos.x, y: CFG.startPos.y, h: CFG.startPos.angle, vx: 0, vy: 0, v: 0, steer: 0, battery: 82, lock: 0 },
+                P: { x: MT.CITY.start.pos.x, y: MT.CITY.start.pos.y, h: MT.CITY.start.pos.angle, vx: 0, vy: 0, v: 0, steer: 0, battery: 82, lock: 0 },
                 upgrades: {}, duelsWon: 0, duelsLost: 0, arlanda: 0,
                 offer: null, trip: null, duel: null, offerT: 3.5, surge: [], surgeT: 0
             };
@@ -106,6 +111,9 @@
             this.camH = 0;
             this.rng = U.rng((Date.now() % 100000) + 7);
         },
+
+        // vald starttid på startskärmen (15:00 om inget annat valts)
+        startHourPick() { const h = Number(this.settings.hour); return isFinite(h) && h >= 0 && h < 24 ? h : CFG.startHour; },
 
         begin() {
             MT.Audio.voices = $('opt-voices').checked;
@@ -121,10 +129,16 @@
             setTimeout(() => { MT.Radio.play(this.radioIdx); }, 1200);
             const d = this.grid.districtAt(this.S.P.x, this.S.P.y);
             this.lastDistrict = d.name;
-            MT.UI.area('Stadsgårdskajen');
-            setTimeout(() => MT.UI.toast('Passet har börjat. Finlandsfärjorna ligger vid kaj till vänster om dig.'), 1500);
-            if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
+            const sd = this.settings.mode && this.scenarioDef ? this.scenarioDef(this.settings.mode) : null;
+            if (!sd) {
+                const atStart = Math.hypot(this.S.P.x - MT.CITY.start.pos.x, this.S.P.y - MT.CITY.start.pos.y) < 60;
+                MT.UI.area(atStart ? MT.CITY.start.area : d.name);
+                setTimeout(() => MT.UI.toast(atStart ? MT.CITY.start.toast : 'Passet fortsätter i ' + MT.CITY.name + ' – välkommen tillbaka bakom ratten!'), 1500);
+                if (!('ontouchstart' in window)) setTimeout(() => MT.UI.toast('Tips: håll Mellanslag för Ludicrous-boost, F för falkvingarna.'), 5500);
+            }
+            this.S.hour = this.startHourPick();
             this.refreshSurge();
+            if (sd) this.startScenario(sd.id);
             this.lastHourInt = Math.floor(this.S.hour);
         },
 
@@ -328,7 +342,9 @@
                 localStorage.setItem(SAVE_KEY, JSON.stringify({
                     money: S.money, odo: S.odo, rides: S.rides, rating: S.rating, ratingN: S.ratingN, earned: S.earned, hour: S.hour, day: S.day,
                     upgrades: S.upgrades, duelsWon: S.duelsWon, duelsLost: S.duelsLost, arlanda: S.arlanda, weatherMode: S.weatherMode,
-                    P: { x: S.P.x, y: S.P.y, h: S.P.h, battery: S.P.battery }
+                    P: { x: S.P.x, y: S.P.y, h: S.P.h, battery: S.P.battery },
+                    city: MT.CITY.id,
+                    places: Object.assign({}, this.places || {}, { [MT.CITY.id]: { x: S.P.x, y: S.P.y, h: S.P.h } })
                 }));
             } catch (e) { /* lagring saknas */ }
         },
@@ -338,12 +354,17 @@
                 if (!d) return;
                 const S = this.S;
                 Object.assign(S, { money: d.money, odo: d.odo, rides: d.rides, rating: d.rating, ratingN: d.ratingN, earned: d.earned || 0, day: d.day || 1, upgrades: d.upgrades || {}, duelsWon: d.duelsWon || 0, duelsLost: d.duelsLost || 0, arlanda: d.arlanda || 0, weatherMode: d.weatherMode || 'auto' });
-                if (d.P && !this.grid.blocked(d.P.x, d.P.y)) Object.assign(S.P, d.P);
+                // Var bilen står sparas per stad; batteriet följer med mellan städerna
+                this.places = d.places || (d.P ? { stockholm: { x: d.P.x, y: d.P.y, h: d.P.h } } : {});
+                const here = this.places[MT.CITY.id];
+                if (here && !this.grid.blocked(here.x, here.y)) Object.assign(S.P, { x: here.x, y: here.y, h: here.h });
+                if (d.P && d.P.battery != null) S.P.battery = d.P.battery;
                 if (S.weatherMode !== 'auto') S.weather = S.weatherMode;
             } catch (e) { /* trasig sparfil */ }
         },
         resetSave() {
             try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ }
+            this.places = {};
             const keepHour = this.S.hour;
             this.newState();
             this.S.hour = keepHour;
@@ -372,18 +393,20 @@
             this.time = (this.time || 0) + dt;
             if (!this.started) { this.intro(dt); return; }
             if (this.paused) return;
-            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden');
-            if (!frozen) this.update(dt);
+            this.realDt = dt;
+            const frozen = !$('shop').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !!this.convo || !!this.dilemma || !!this.coupon;
+            if (!frozen) this.update(dt * (this.peek ? 0.15 : 1));
             this.render();
             this.adaptResolution(dt);
         },
 
         intro(dt) {
             this.camIntroA += dt * 0.035;
-            const cx = 1960, cy = 1560, R = 560;
-            this.camera.position.set(cx + Math.cos(this.camIntroA) * R, 170, cy + Math.sin(this.camIntroA) * R);
-            this.camera.lookAt(cx, 30, cy);
-            this.S.hour = CFG.startHour + 0.0;
+            const sd = this.settings.mode && this.scenarioDef ? this.scenarioDef(this.settings.mode) : null;
+            const I = sd ? { x: sd.bar.x, y: sd.bar.y, r: 260 } : MT.CITY.start.intro, cx = I.x, cy = I.y, R = I.r;
+            this.camera.position.set(cx + Math.cos(this.camIntroA) * R, sd ? 90 : 170, cy + Math.sin(this.camIntroA) * R);
+            this.camera.lookAt(cx, sd ? 10 : 30, cy);
+            this.S.hour = sd ? sd.hour : this.startHourPick();
             this.envUpdate(dt);
             this.world.update(dt, this.camera, this.time);
             this.sea.update(dt, this.S.hour, this.world.env.night, this.S.P);
@@ -397,12 +420,13 @@
         update(dt) {
             const S = this.S, P = S.P;
             // tid
-            S.hour += (dt * CFG.gameMinutesPerSecond) / 60;
+            S.hour += (dt * CFG.gameMinutesPerSecond * (this.clockScale || 1)) / 60;
             if (S.hour >= 24) { S.hour -= 24; S.day++; }
             const hi = Math.floor(S.hour);
             if (hi !== this.lastHourInt) {
                 this.lastHourInt = hi;
-                const d = Math.hypot(P.x - 1880, P.y - 1505);
+                const bells = MT.CITY.bells;
+                const d = bells ? Math.hypot(P.x - bells.x, P.y - bells.y) : 1e9;
                 if (d < 1100) MT.Audio.bell(Math.max(0.15, 1 - d / 1100), 3);
                 if (hi % 2 === 0) this.refreshSurge();
             }
@@ -423,6 +447,7 @@
             this.missions(dt, st);
             this.duelUpdate(dt, st);
             this.raceUpdate(dt, st);
+            this.adsUpdate(dt);
             this.charging(dt, st);
             this.camUpdate(dt);
             this.placeCar();
@@ -443,7 +468,7 @@
             MT.Audio.update(dt, {
                 speed: P.v, throttle: this.input.up && P.battery > 0, braking: this.input.down, boost: this.boosting, inCar: true,
                 snow: S.snowCover > 0.3, skid: this.skid, charging: !!this.chargeState, night: this.world.env.night > 0.5,
-                waterDist: wd, weather: S.weather, city: this.lastDistrict === 'Norrmalm / City' || this.lastDistrict === 'Östermalm'
+                waterDist: wd, weather: S.weather, city: (MT.CITY.cityDistricts || []).includes(this.lastDistrict)
             });
             if (this.input.boost && !this.wasBoost && this.boosting) MT.Audio.boost();
             this.wasBoost = this.input.boost && this.boosting;
@@ -463,7 +488,7 @@
             const targets = [];
             const T = S.trip;
             if (T) {
-                if (T.phase === 'pickup' || T.phase === 'boarding') targets.push({ x: T.pickup.px, y: T.pickup.py, color: '#36d67c' });
+                if (T.phase === 'pickup' || T.phase === 'boarding' || T.phase === 'waiting') targets.push({ x: T.pickup.px, y: T.pickup.py, color: '#36d67c' });
                 else targets.push({ x: T.dest.px, y: T.dest.py, color: '#3ea6ff' });
             }
             if (S.duel) targets.push({ x: S.duel.finish.px, y: S.duel.finish.py, color: '#ff5a3c' });
@@ -610,14 +635,15 @@
                     S.weatherT = 3 + this.rng() * 6;
                     const r = this.rng();
                     const nw = this.winter ? (r < 0.55 ? 'snow' : 'clear') : r < 0.3 ? 'rain' : 'clear';
-                    if (nw !== S.weather) { S.weather = nw; MT.UI.toast({ snow: 'Det börjar snöa över Stockholm.', rain: 'Regnet kommer – håll avståndet.', clear: 'Det klarnar upp.' }[nw], '', 3); }
+                    if (nw !== S.weather) { S.weather = nw; MT.UI.toast({ snow: 'Det börjar snöa över ' + MT.CITY.name + '.', rain: 'Regnet kommer – håll avståndet.', clear: 'Det klarnar upp.' }[nw], '', 3); }
                 }
             } else S.weather = S.weatherMode;
             if (this.winter || S.weather === 'snow') {
                 const target = S.weather === 'snow' ? 1 : this.winter ? 0.6 : 0;
                 S.snowCover += U.clamp(target - S.snowCover, -dt * 0.004, dt * 0.01);
             } else S.snowCover = Math.max(0, S.snowCover - dt * 0.01);
-            S.temp = this.winter ? Math.round(-6 + 5 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2) + (S.weather === 'snow' ? 1 : 0)) : Math.round(10 + 6 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2));
+            const base = { winter: -6, spring: 8, summer: 19, autumn: 7 }[this.season] || 10;
+            S.temp = Math.round(base + 5 * Math.sin(((S.hour - 9) / 24) * Math.PI * 2) + (S.weather === 'snow' && !this.winter ? -base - 1 : S.weather === 'snow' ? 1 : 0));
         },
 
         envUpdate(dt) {
@@ -653,6 +679,7 @@
             const P = this.S.P, cam = this.camera;
             if (!this.camPos) this.snapCamera();
             this.lastDt = dt;
+            if (this.peekCam && this.peekCam()) return;
             if (this.debugCam) {
                 const d = this.debugCam;
                 cam.position.set(d.x, d.y, d.z); cam.lookAt(d.lx, d.ly, d.lz);
@@ -734,7 +761,7 @@
             if (!r1 || !r2) return null;
             const surge = this.surgeAt(pickup.px, pickup.py);
             const night = this.isNight();
-            let fare = dest.kind === 'airport' ? CFG.fare.arlanda : CFG.fare.base + CFG.fare.perMeter * r2.len;
+            let fare = dest.kind === 'airport' ? MT.CITY.airport.fare : CFG.fare.base + CFG.fare.perMeter * r2.len;
             fare *= (night ? CFG.fare.nightMul : 1) * surge;
             const PS = MT.PASSENGERS;
             const passenger = {
@@ -895,15 +922,18 @@
                 if (T.t > 3.3) {
                     T.phase = 'riding'; T.elapsed = 0;
                     this.setRoute(T.dest.px, T.dest.py, '#3ea6ff');
-                    const q = MT.PASSENGERS.quoteFor(T.dest, T.pickup, this.isNight(), this.rng);
-                    MT.UI.toast('”' + q + '”', 'quote', 5);
-                    MT.Audio.say(q, { voice: T.passenger.voice, pitch: T.passenger.pitch });
+                    if (!T.passenger.couple) {
+                        const q = MT.PASSENGERS.quoteFor(T.dest, T.pickup, this.isNight(), this.rng);
+                        MT.UI.toast('”' + q + '”', 'quote', 5);
+                        MT.Audio.say(q, { voice: T.passenger.voice, pitch: T.passenger.pitch });
+                    }
                     MT.UI.toast('Kör ' + T.passenger.name + ' till ' + T.dest.name + '.', '', 3);
                 }
             } else if (T.phase === 'riding') {
                 T.elapsed += dt;
                 if (T.dest.kind === 'airport') {
-                    if (P.y < 70 && Math.abs(P.x - 1790) < 120) this.arlanda();
+                    const b = MT.CITY.airport.box;
+                    if (P.x > b[0] && P.y > b[1] && P.x < b[2] && P.y < b[3]) this.arlanda();
                     return;
                 }
                 const d = Math.hypot(P.x - T.dest.px, P.y - T.dest.py);
@@ -938,7 +968,9 @@
             const late = T.elapsed > T.eta;
             let stars = 5 - 0.7 * T.collisions - (late ? 0.6 : 0) + st.starBonus;
             stars = Math.round(U.clamp(stars, 1, 5));
-            const tip = stars >= 5 ? T.fare * 0.15 * st.tipMul : stars === 4 ? T.fare * 0.06 * st.tipMul : 0;
+            if (T.starCap) stars = Math.min(stars, T.starCap);
+            T.stars = stars;
+            const tip = T.noTip ? 0 : stars >= 5 ? T.fare * 0.15 * st.tipMul : stars === 4 ? T.fare * 0.06 * st.tipMul : 0;
             const bonus = late ? 0 : CFG.fare.speedBonus;
             const total = Math.round(T.fare + tip + bonus + st.flat);
             S.money += total; S.earned += total; S.rides++;
@@ -946,7 +978,7 @@
             S.ratingN = Math.min(150, S.ratingN + 1);
             MT.Audio.cash();
             setTimeout(() => MT.Audio.stars(stars), 500);
-            const R = MT.PASSENGERS.review[stars];
+            const R = MT.PASSENGERS.reviewFor(stars);
             MT.UI.reviewToast(stars, R[Math.floor(this.rng() * R.length)], total);
             const parts = ['Taxa ' + U.kr(T.fare)];
             if (tip) parts.push('dricks ' + U.kr(tip));
@@ -962,19 +994,20 @@
             if (T.flying) return;
             T.flying = true;
             const st = this.stats();
-            MT.UI.fade('E4 norrut mot Arlanda…\n38 minuter senare', true);
+            const A = MT.CITY.airport;
+            MT.UI.fade(A.fade, true);
             setTimeout(() => {
                 T.elapsed = 0; T.eta = 999;
                 this.payout(T, st);
                 S.arlanda++;
-                S.hour = (S.hour + 1.3) % 24;
-                S.P.battery = Math.max(3, S.P.battery - 30);
-                S.odo += 42 * 2;
-                Object.assign(S.P, { x: 1790 + 5, y: 190, h: Math.PI / 2, vx: 0, vy: 0, v: 0 });
+                S.hour = (S.hour + A.hours) % 24;
+                S.P.battery = Math.max(3, S.P.battery - A.battery);
+                S.odo += A.km;
+                Object.assign(S.P, { x: A.back.x, y: A.back.y, h: A.back.h, vx: 0, vy: 0, v: 0 });
                 this.snapCamera();
                 this.clearTrip();
                 S.offerT = 5;
-                setTimeout(() => { MT.UI.fade('', false); MT.UI.toast('Tillbaka vid Norrtull. Arlanda-resan gav extra mil på mätaren!'); }, 900);
+                setTimeout(() => { MT.UI.fade('', false); MT.UI.toast(A.backToast); }, 900);
             }, 1600);
         },
 

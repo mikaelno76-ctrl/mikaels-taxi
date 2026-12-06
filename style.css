@@ -37,7 +37,24 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .logo h1 { font: 800 clamp(44px, 11vw, 76px)/0.95 var(--fc); letter-spacing: 0.5px; margin-top: 14px; text-wrap: balance; }
 .logo-sign { display: inline-block; background: var(--taxi); color: #111; font: 800 18px/1 var(--fc); padding: 7px 16px; border-radius: 6px 6px 3px 3px; box-shadow: 0 0 40px rgba(255, 212, 0, 0.45); }
 .tag { color: var(--muted); margin-top: 10px; font-size: 16px; }
-#loading { margin-top: 34px; }
+#loading { margin-top: 26px; }
+.city-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.city-pick button { text-align: left; padding: 11px 14px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); min-height: 64px; transition: border-color 0.15s, background 0.15s; }
+.city-pick button b { display: block; font: 800 20px/1.1 var(--fc); letter-spacing: 0.3px; }
+.city-pick button span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; margin-top: 3px; }
+.city-pick button.on { border-color: var(--taxi); background: rgba(255, 212, 0, 0.10); box-shadow: 0 0 0 1px var(--taxi) inset; }
+.city-pick button.on b::after { content: ' ✓'; color: var(--taxi); }
+.city-pick button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-height: 520px) {
+  .mode-pick { margin-bottom: 8px; } .mode-pick button span { display: none; } .start-sets { margin-bottom: 8px; }
+  #start { overflow-y: auto; place-items: start center; padding-top: 14px; }
+  .logo h1 { font-size: 40px; margin-top: 8px; }
+  .logo h1 br { display: none; }
+  .logo-sign { font-size: 14px; padding: 5px 12px; }
+  .tag { margin-top: 4px; font-size: 14px; }
+  .city-pick { margin-top: 12px; } .city-pick button { min-height: 46px; padding: 7px 12px; } .city-pick button span { display: none; }
+  #loading { margin-top: 14px; } #start-ready { margin-top: 14px; } .start-opts { margin-top: 10px; }
+}
 .load-bar { height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 6px; overflow: hidden; }
 #load-fill { height: 100%; width: 5%; background: linear-gradient(90deg, var(--taxi), #ffe866); transition: width 0.3s; }
 #load-text { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }
@@ -151,6 +168,71 @@ select { background: #141922; color: var(--ink); border: 1px solid var(--line); 
 .offer-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .offer-btns .btn-primary { padding: 12px; }
 
+/* ---------- Reklam ---------- */
+#ad-peek { position: absolute; left: 50%; bottom: calc(100px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 10px 16px; min-height: 44px; border-radius: 999px; background: rgba(255, 122, 122, 0.94); color: #1a1020; font-weight: 800; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); animation: tin 0.25s ease-out; white-space: nowrap; }
+#ad-peek svg { width: 20px; height: 20px; stroke-width: 2.2; }
+kbd { font: 800 11px var(--fb); background: rgba(0, 0, 0, 0.18); border-radius: 5px; padding: 2px 6px; }
+.touch-on kbd { display: none; }
+#ad-chip { position: absolute; left: 12px; top: 112px; display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--glass-2); border: 1px solid rgba(255, 122, 122, 0.5); font-size: 13px; font-weight: 700; animation: tin 0.25s ease-out; max-width: calc(100vw - 24px); }
+#ad-chip .ad-chip-t { color: #ffc2c2; }
+#ad-chip button { background: #ff7a7a; color: #1a1020; font-weight: 800; border-radius: 999px; padding: 8px 12px; min-height: 36px; white-space: nowrap; }
+#ad-chip button.x { background: transparent; color: var(--muted); padding: 8px; }
+#ad-card { position: absolute; inset: 0; z-index: 42; display: grid; place-items: center end; padding: 16px 16px 110px; pointer-events: none; }
+.ad-actions .btn-primary.done { background: var(--green); }
+.ad-card-in { pointer-events: auto; width: min(440px, 100%); max-height: 88vh; overflow-y: auto; background: #0e1218; border: 1px solid rgba(255, 122, 122, 0.45); border-radius: 22px; padding: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); animation: tin 0.3s ease-out; }
+.ad-img { width: 100%; display: block; border-radius: 12px; }
+.ad-tag { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 10px; }
+.ad-body h3 { font: 800 26px/1.1 var(--fc); margin-top: 2px; }
+.ad-body p { color: #c8d0da; font-size: 15px; margin-top: 4px; }
+.ad-body .ad-joke { font-size: 13px; color: var(--muted); font-style: italic; margin-top: 10px; }
+.ad-url { width: 100%; margin: 10px 0; background: #141922; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 10px 12px; font: 600 16px var(--fb); }
+.ad-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-actions > * { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: inherit; }
+.ad-actions .btn-primary { flex-basis: 100%; font-size: 16px; padding: 12px 18px; }
+#dilemma { position: absolute; inset: 0; z-index: 44; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: linear-gradient(rgba(3, 5, 8, 0) 20%, rgba(3, 5, 8, 0.85)); }
+.dl-app { background: rgba(54, 214, 124, 0.12); border: 1px solid rgba(54, 214, 124, 0.35); color: #b9f5d2; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 700; }
+.dl-sum { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; background: #141922; border-radius: 14px; padding: 12px 14px; font-size: 15px; }
+.dl-sum b { text-align: right; }
+#scen-line { margin-top: 8px; font: 800 12px var(--fc); letter-spacing: 0.6px; color: var(--taxi); }
+#trip-sick { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+#trip-sick i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#trip-sick b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #36d67c, #ffd400 60%, #ff4d5e); transition: width 0.2s; }
+#trip-sick.hot span { color: #ff8b97; }
+.badge.drunk { background: rgba(255, 179, 92, 0.18); color: #ffc98a; }
+.badge.partner { background: rgba(255, 212, 0, 0.2); color: #ffe066; }
+/* Erbjudande från en lokal partner efter en femstjärnig resa */
+#coupon { position: absolute; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 5, 8, 0.62); }
+.coupon-card { width: min(420px, 100%); max-height: 92vh; overflow-y: auto; background: #0e1218; border: 1px solid var(--line); border-radius: 22px; padding: 18px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); margin-bottom: var(--safe-b); }
+.coupon-kicker { font: 700 12px var(--fb); color: var(--taxi); letter-spacing: 0.04em; }
+.coupon-head { margin: 12px auto 8px; padding: 14px 10px; border-radius: 14px; background: var(--cp-bg); color: var(--cp-fg); border: 3px solid var(--cp-ac); font: 800 26px var(--fc); letter-spacing: 0.04em; text-transform: uppercase; }
+.coupon-head img { display: block; max-width: 100%; max-height: 90px; margin: 0 auto; }
+.coupon-lead { margin: 10px 0 4px; color: var(--muted); font: 500 14px var(--fb); }
+.coupon-offer { margin: 4px 0 12px; color: var(--ink); font: 800 22px var(--fb); line-height: 1.2; }
+.coupon-code { display: inline-block; margin-bottom: 10px; padding: 8px 16px; border: 2px dashed var(--cp-ac); border-radius: 10px; color: var(--ink); font: 800 22px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; }
+.coupon-fine { margin: 4px 0 14px; color: var(--muted); font: 500 12px var(--fb); }
+.coupon-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.mode-pick button { text-align: left; padding: 10px 14px 11px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); }
+.mode-pick button b { display: block; font: 800 17px/1.15 var(--fc); }
+.mode-pick button span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; margin-top: 3px; }
+.mode-pick button.on { border-color: #ffb35c; background: rgba(255, 179, 92, 0.10); box-shadow: 0 0 0 1px #ffb35c inset; }
+.start-sets { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; color: var(--muted); font-size: 14px; }
+.start-sets label { display: flex; gap: 8px; align-items: center; }
+#convo { position: absolute; inset: 0; z-index: 43; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: linear-gradient(rgba(3, 5, 8, 0) 30%, rgba(3, 5, 8, 0.8)); }
+.convo-card { width: min(560px, 100%); max-height: 86vh; overflow-y: auto; background: #0e1218; border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-bottom: var(--safe-b); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+.convo-head { display: flex; flex-direction: column; }
+.convo-kicker { font-size: 12px; color: var(--muted); font-weight: 700; }
+.convo-names { font: 800 24px/1.1 var(--fc); }
+.convo-log { display: grid; gap: 8px; margin: 12px 0; }
+.convo-line { background: #141922; border-radius: 14px; padding: 8px 12px; font-size: 16px; line-height: 1.35; animation: tin 0.25s ease-out; }
+.convo-line b { display: block; font-size: 12px; }
+.convo-line.me { background: rgba(255, 212, 0, 0.1); margin-left: 28px; }
+.convo-btns { display: grid; gap: 8px; }
+.convo-choice { text-align: left; background: #1b2230; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-weight: 600; min-height: 44px; }
+.convo-choice:hover { border-color: var(--taxi); }
+.convo-go { justify-self: end; padding: 10px 28px; min-height: 44px; }
+.convo-ad { border-top: 1px solid var(--line); padding-top: 4px; }
+
 /* ---------- Pekkontroller ---------- */
 #touch { position: absolute; inset: auto 0 0 0; height: 0; z-index: 20; }
 .t-left, .t-right, .t-actions { position: absolute; bottom: calc(16px + var(--safe-b)); display: flex; gap: 12px; align-items: flex-end; }
@@ -218,6 +300,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--taxi); }
   #tools { flex-direction: column; gap: 6px; }
   .tool { width: 42px; height: 42px; }
   #trip { top: 118px; left: 8px; transform: none; width: calc(100vw - 150px); padding: 8px 12px 10px; }
+  body.scen-on #trip { top: 140px; }
+  #scen-line { margin-top: 6px; font-size: 11px; }
   #trip-title { font-size: 19px; }
   #toasts { top: 38%; left: 8px; transform: none; width: calc(100vw - 72px); align-items: flex-start; }
   .toast { font-size: 14px; padding: 8px 12px; text-align: left; }
@@ -230,6 +314,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--taxi); }
   #dash .charge-btn svg { width: 22px; height: 22px; }
   #charge { bottom: calc(240px + var(--safe-b)); }
   #offer { left: 50%; right: auto; transform: translateX(-50%); bottom: auto; top: 22%; }
+  #ad-peek { bottom: calc(252px + var(--safe-b)); }
+  #ad-card { place-items: end center; padding: 12px 12px calc(12px + var(--safe-b)); }
+  .ad-card-in { max-height: 64vh; }
+  .ad-img { display: none; }
+  #ad-chip { top: auto; left: 8px; bottom: calc(300px + var(--safe-b)); }
   .offer-fare { font-size: 34px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -264,5 +353,12 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--taxi); }
   .t-boost { bottom: 120px; width: 50px; height: 50px; }
   #charge { bottom: 64px; }
   #area { top: 26%; }
+  #ad-peek { bottom: calc(66px + var(--safe-b)); }
+  #ad-chip { top: 84px; left: 8px; bottom: auto; }
+  .convo-card { padding: 10px 14px; }
+  .convo-log { margin: 6px 0; gap: 4px; }
+  .convo-line { font-size: 14px; padding: 6px 10px; }
+  .ad-card-in { width: min(560px, 100%); }
+  .ad-img { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .toast, .offer-card, .charge-btn.low { animation: none; } #area { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .offer-card, .charge-btn.low, #ad-peek, #ad-chip, .ad-card-in, .convo-line { animation: none; } #area { transition: none; } }
