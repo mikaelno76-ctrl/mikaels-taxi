@@ -149,6 +149,7 @@ MT.CITIES.stockholm = {
         lakes: [],
         waterMask: DATA.mask,           // allt vatten: Mälaren, Riddarfjärden, Saltsjön, Hammarby sjö…
         footprints: DATA.foot,          // de riktiga husen: [höjd, sort, x1, y1, x2, y2, …]
+        facades: MT.STHLM_FACADES || {}, // fasadfärger från Mickes gatubilder (tools/facades.py)
         parks: DATA.parks.map((p) => {
             const pts = [];
             for (let q = 1; q + 1 < p.length; q += 2) pts.push([p[q], p[q + 1]]);

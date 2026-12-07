@@ -658,7 +658,9 @@
             for (const b of arr) {
                 const h = b.h, base = LAND_Y, seed = (seedN++ * 0.6180339) % 1, hs = Math.floor(seed * 9973);
                 const pal = PAL[b.kind] || PAL[0];
-                c.set(pal[hs % pal.length]); c.offsetHSL(0, (seed - 0.5) * 0.06, ((seed * 7) % 1 - 0.5) * 0.06);
+                // färg avläst från gatubilderna om huset finns på bild, annars ur stadens palett
+                if (b.photo) c.set(b.photo);
+                else { c.set(pal[hs % pal.length]); c.offsetHSL(0, (seed - 0.5) * 0.06, ((seed * 7) % 1 - 0.5) * 0.06); }
                 r.set(b.kind === 1 ? '#3b3f45' : ROOF[hs % ROOF.length]);
                 const style = b.kind === 1 ? (h > 14 ? 1 : 0) : b.kind === 3 ? 3 : b.kind === 4 ? 2 : (hs % 4 === 0 ? 2 : 0);
                 const P = b.pts;

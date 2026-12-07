@@ -216,7 +216,8 @@
             if (map.footprints) {
                 const lms = map.landmarks.map((L) => [L.x - L.w / 2 - 6, L.y - L.d / 2 - 6, L.x + L.w / 2 + 6, L.y + L.d / 2 + 6]);
                 const pads = map.chargers.map((c) => [c.cx, c.cy]);
-                for (const f of map.footprints) {
+                for (let src = 0; src < map.footprints.length; src++) {
+                    const f = map.footprints[src];
                     const pts = [];
                     for (let q = 2; q + 1 < f.length; q += 2) pts.push([f[q], f[q + 1]]);
                     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -225,7 +226,7 @@
                     if (lms.some((r) => cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3])) continue;
                     if (pads.some(([px, py]) => px > x0 - 22 && px < x1 + 22 && py > y0 - 22 && py < y1 + 22 && U.pointInPoly(px, py, pts) || Math.hypot(px - cx, py - cy) < 24)) continue;
                     const n = foot.length;
-                    foot.push({ pts, h: f[0], kind: f[1], x: x0, y: y0, w: x1 - x0, d: y1 - y0, cx, cy });
+                    foot.push({ pts, h: f[0], kind: f[1], x: x0, y: y0, w: x1 - x0, d: y1 - y0, cx, cy, src, photo: map.facades && map.facades[src] });
                     fillPoly(pts, (k) => {
                         if (type[k] === T.ROAD || type[k] === T.WATER || type[k] === T.LANDMARK) return;
                         type[k] = T.BUILDING; noBuild[k] = 1; footIdx[k] = n;
