@@ -39,6 +39,7 @@ MT.CITIES = MT.CITIES || {};
         title: 'HÄLLEFORSNÄS',
         tagline: 'Riktiga gator och riktiga backar: Bruket, Kolhuset, Bruksdammen och stationen',
         terrain: DATA.terrain,
+        mapVersion: 2,
         credits: 'Kartdata: © OpenStreetMaps bidragsgivare (ODbL) · Höjddata: Lantmäteriet',
 
         start: {

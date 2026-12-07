@@ -66,8 +66,9 @@ vec3 fogit(vec3 c, vec3 wp){ float f = smoothstep(uFogNear, uFogFar, distance(wp
     // ---------------- Byggnader (instansierade lådor med procedurella fönster) ----------------
     const BUILD_V = TERR + /* glsl */ `
 attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo;
-varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
 void main(){
+  vU = -1.0e6;
   mat4 m = modelMatrix * instanceMatrix;
   vec4 wp = m * vec4(position, 1.0);
   vec3 s = vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
@@ -78,8 +79,20 @@ void main(){
   vCol = aCol; vRoof = aRoof; vInfo = aInfo; vInfo.y += dh;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
+    // Riktiga hus (fotavtryck): väggarna har en egen koordinat längs fasaden (aU)
+    const FOOT_V = TERR + /* glsl */ `
+attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo; attribute float aU; attribute vec2 aC;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
+void main(){
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  float dh = terrH(aC);
+  wp.y += dh;
+  if (uTerrOn > 0.5 && position.y < aInfo.y + 0.01) wp.y -= 6.0;
+  vWP = wp.xyz; vN = normal; vCol = aCol; vRoof = aRoof; vInfo = aInfo; vInfo.y += dh; vU = aU;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
     const BUILD_F = COMMON + /* glsl */ `
-varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
 void main(){
   vec3 n = normalize(vN);
   float seed = vInfo.x, baseY = vInfo.y, H = vInfo.z, style = vInfo.w;
@@ -92,7 +105,7 @@ void main(){
     col = vCol * 0.92;
   } else {
     bool modern = style > 0.5 && style < 1.5;
-    float h = abs(n.x) > 0.5 ? vWP.z : vWP.x;
+    float h = vU > -1.0e5 ? vU : (abs(n.x) > 0.5 ? vWP.z : vWP.x);
     float fh = modern ? 3.7 : 3.3;
     float fy = y / fh; float fl = floor(fy); float fyf = fract(fy);
     float cw = modern ? 1.9 : 3.0;
@@ -163,14 +176,19 @@ void main(){
 
     // ---------------- Mark med backar: färgen per 4 m-ruta från en textur ----------------
     const TGROUND_F = COMMON + /* glsl */ `
-uniform sampler2D uCells; uniform vec2 uCellsSize;
+uniform sampler2D uCells; uniform vec2 uCellsSize; uniform vec3 uOutside; uniform float uOutsideK;
 varying vec3 vWP; varying vec3 vN; varying vec3 vAlb; varying float vKind;
 void main(){
   vec3 n = normalize(vN);
   vec4 t = texture2D(uCells, vWP.xz / (uCellsSize * 4.0));
   vec3 col = t.rgb; float k = t.a * 2.0;
   bool outside = vWP.x < 0.0 || vWP.z < 0.0 || vWP.x > uMapW || vWP.z > uMapH;
-  if (outside) { col = vec3(0.25, 0.33, 0.20); k = 2.0; }
+  if (outside) { col = uOutside; k = uOutsideK; }
+  if (n.y < 0.5) {   // kajkant / strandkant
+    float hh = abs(n.x) > 0.5 ? vWP.z : vWP.x;
+    col = (uOutsideK > 1.0 ? vec3(0.36, 0.30, 0.23) : vec3(0.42, 0.40, 0.37)) * (0.85 + 0.15 * hash12(floor(vec2(hh * 0.8, vWP.y * 2.0))));
+    k = 0.0;
+  }
   if (k < 0.5) {
     col *= 0.9 + 0.1 * hash12(floor(vWP.xz * 0.8));
     col = mix(col, vec3(0.84, 0.86, 0.9), uSnow * 0.75);
@@ -396,8 +414,9 @@ void main(){
     MT.Shaders = {
         uniforms,
         building: () => make(BUILD_V, BUILD_F),
+        footprint: () => make(FOOT_V, BUILD_F),
         ground: () => make(GROUND_V, GROUND_F),
-        terrainGround: (cells, w, h) => make(GROUND_V, TGROUND_F, {}, { uCells: { value: cells }, uCellsSize: { value: new THREE.Vector2(w, h) } }),
+        terrainGround: (cells, w, h, outside, outsideK) => make(GROUND_V, TGROUND_F, {}, { uCells: { value: cells }, uCellsSize: { value: new THREE.Vector2(w, h) }, uOutside: { value: outside }, uOutsideK: { value: outsideK } }),
         TERRAIN_GLSL: TERR,
         road: () => make(ROAD_V, ROAD_F, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
         water: () => make(WATER_V, WATER_F),

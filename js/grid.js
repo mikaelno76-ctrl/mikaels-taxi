@@ -39,6 +39,15 @@
             // 2. Sjöar och åar – och holmar mitt i dem
             for (const L of map.lakes) fillPoly(L.pts, (k) => (type[k] = T.WATER));
             for (const L of map.islands || []) fillPoly(L.pts, (k) => (type[k] = T.LAND));
+            // Vattenmask (4 m-rutor, från OpenStreetMap och höjddata)
+            if (map.waterMask) {
+                const M = MT.Grid.mask(map.waterMask);
+                const oi = Math.round(-M.x0 / cs), oj = Math.round(-M.y0 / cs);
+                for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+                    const mi = i + oi, mj = j + oj;
+                    if (mi >= 0 && mj >= 0 && mi < M.w && mj < M.h && M.data[mj * M.w + mi]) type[j * GW + i] = T.WATER;
+                }
+            }
             // 3. Parker (plaza = stenlagt torg eller parkering, utan träd)
             for (const P of map.parks) {
                 const kind = P.forest ? 2 : P.field ? 3 : P.plaza ? 4 : 1;
@@ -175,8 +184,10 @@
                 const L = Math.hypot(nx, ny);
                 if (L < 0.5) { nx = -n.dy; ny = n.dx; } else { nx /= L; ny /= L; }
                 s.road = { x: n.x, y: n.y, dx: n.dx, dy: n.dy, w: n.w };
-                s.px = n.x + nx * (n.w / 2 + 2.6);
-                s.py = n.y + ny * (n.w / 2 + 2.6);
+                // i stan med riktiga hus står kunden vid trottoarkanten (husen går ända fram)
+                const off = map.footprints ? n.w / 2 - 0.4 : n.w / 2 + 2.6;
+                s.px = n.x + nx * off;
+                s.py = n.y + ny * off;
                 s.side = { x: nx, y: ny };
                 markCircle(s.px, s.py, 7, (k) => { noBuild[k] = 2; if (type[k] === T.PARK) type[k] = T.LAND; });
             }
@@ -198,6 +209,28 @@
                 });
                 // infart mot gatan
                 for (let t = 0; t <= 16; t += 2) markCircle(c.cx - nx * t, c.cy - ny * t, 9, (k) => { noBuild[k] = 2; if (type[k] === T.PARK) type[k] = T.LAND; });
+            }
+
+            // 8b. Riktiga hus (fotavtryck från OpenStreetMap) – ersätter de påhittade husen
+            const foot = [], footIdx = map.footprints ? new Int32Array(N).fill(-1) : null;
+            if (map.footprints) {
+                const lms = map.landmarks.map((L) => [L.x - L.w / 2 - 6, L.y - L.d / 2 - 6, L.x + L.w / 2 + 6, L.y + L.d / 2 + 6]);
+                const pads = map.chargers.map((c) => [c.cx, c.cy]);
+                for (const f of map.footprints) {
+                    const pts = [];
+                    for (let q = 2; q + 1 < f.length; q += 2) pts.push([f[q], f[q + 1]]);
+                    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+                    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+                    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+                    if (lms.some((r) => cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3])) continue;
+                    if (pads.some(([px, py]) => px > x0 - 22 && px < x1 + 22 && py > y0 - 22 && py < y1 + 22 && U.pointInPoly(px, py, pts) || Math.hypot(px - cx, py - cy) < 24)) continue;
+                    const n = foot.length;
+                    foot.push({ pts, h: f[0], kind: f[1], x: x0, y: y0, w: x1 - x0, d: y1 - y0, cx, cy });
+                    fillPoly(pts, (k) => {
+                        if (type[k] === T.ROAD || type[k] === T.WATER || type[k] === T.LANDMARK) return;
+                        type[k] = T.BUILDING; noBuild[k] = 1; footIdx[k] = n;
+                    });
+                }
             }
 
             const fallback = map.districts.find((d) => d.id === map.fallbackDistrict) || map.districts[0];
@@ -225,7 +258,7 @@
             for (let j = 0; j < GH; j++) {
                 for (let i = 0; i < GW; i++) {
                     const k = j * GW + i;
-                    if (!free(k)) continue;
+                    if (map.footprints || !free(k)) continue;
                     const x = (i + 0.5) * cs, y = (j + 0.5) * cs;
                     const D = districtAt(x, y);
                     let fw = U.randInt(rng, D.fp[0], D.fp[1]), fd = U.randInt(rng, D.fp[0], D.fp[1]);
@@ -297,7 +330,7 @@
             }
 
             const G = {
-                cs, GW, GH, type, noBuild, parkKind, under, waterDist, roadIdx, buildings, trees,
+                cs, GW, GH, type, noBuild, parkKind, under, waterDist, roadIdx, buildings, trees, foot, footIdx,
                 idx, districtAt, nearestRoad,
                 typeAt(x, y) { const k = idx(x, y); return k < 0 ? -1 : type[k]; },
                 blocked(x, y) {
@@ -311,6 +344,26 @@
                 waterNear(x, y) { const k = idx(x, y); return k < 0 ? 0 : waterDist[k] * cs; }
             };
             return G;
+        },
+
+        // Avkodar en vattenmask: rad för rad, längder som växlar land/vatten
+        mask(m) {
+            if (m._data) return m._data;
+            const bin = atob(m.b64), runs = new Uint16Array(bin.length / 2);
+            for (let k = 0; k < runs.length; k++) runs[k] = bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8);
+            const data = new Uint8Array(m.w * m.h);
+            let p = 0;
+            for (let j = 0; j < m.h; j++) {
+                const n = runs[p++];
+                let x = 0, wet = 0;
+                for (let r = 0; r < n; r++) { const L = runs[p++]; if (wet) data.fill(1, j * m.w + x, j * m.w + x + L); x += L; wet ^= 1; }
+            }
+            m._data = { x0: m.x0, y0: m.y0, cell: m.cell, w: m.w, h: m.h, data };
+            return m._data;
+        },
+        maskAt(m, x, y) {
+            const M = MT.Grid.mask(m), i = Math.floor((x - M.x0) / M.cell), j = Math.floor((y - M.y0) / M.cell);
+            return i >= 0 && j >= 0 && i < M.w && j < M.h ? M.data[j * M.w + i] : 0;
         }
     };
 })();

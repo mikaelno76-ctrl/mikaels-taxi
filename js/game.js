@@ -357,7 +357,7 @@
                 for (const k of SAVE_FIELDS) data[k] = S[k];
                 // står bilen på ett tak sparas senaste platsen på marken
                 const here = P.z > 0.5 ? this.lastGround : { x: P.x, y: P.y, h: P.h };
-                data.places = Object.assign({}, this.places || {}, here ? { [MT.CITY.id]: here } : {});
+                data.places = Object.assign({}, this.places || {}, here ? { [MT.placeKey()]: here } : {});
                 MT.Profiles.write(MT.Profiles.activeId(), data);
             } catch (e) { /* lagring saknas */ }
         },
@@ -372,7 +372,7 @@
                 if (!S.cars || !S.cars[S.car]) S.car = 'x';
                 // Var bilen står sparas per stad; batteriet följer med mellan städerna
                 this.places = d.places || (d.P ? { stockholm: { x: d.P.x, y: d.P.y, h: d.P.h } } : {});
-                const here = this.places[MT.CITY.id];
+                const here = this.places[MT.placeKey()];
                 if (here && !this.grid.blocked(here.x, here.y)) Object.assign(S.P, { x: here.x, y: here.y, h: here.h });
                 if (d.P && d.P.battery != null) S.P.battery = d.P.battery;
                 if (S.weatherMode !== 'auto') S.weather = S.weatherMode;

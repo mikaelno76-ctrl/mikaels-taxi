@@ -25,3 +25,6 @@
         location.reload();
     };
 })();
+
+// Nyckel för var bilen stod: byts när en stads karta har ritats om
+MT.placeKey = () => MT.CITY.id + (MT.CITY.mapVersion ? '@' + MT.CITY.mapVersion : '');
