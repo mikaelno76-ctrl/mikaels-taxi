@@ -27,6 +27,18 @@
         uMapH: { value: 3000 }
     };
 
+    // Höjdkartan (se terrain.js): två byte per ruta, centimeter + 32768
+    const TERR = /* glsl */ `
+uniform sampler2D uTerr; uniform vec4 uTerrBox; uniform vec2 uTerrSize; uniform float uTerrOn;
+float tTex(vec2 c){ vec4 t = texture2D(uTerr, (c + 0.5) / uTerrSize); return (floor(t.r * 255.0 + 0.5) + floor(t.g * 255.0 + 0.5) * 256.0 - 32768.0) * 0.01; }
+float terrH(vec2 p){
+  if (uTerrOn < 0.5) return 0.0;
+  vec2 g = clamp((p - uTerrBox.xy) / uTerrBox.z, vec2(0.0), uTerrSize - 1.0001);
+  vec2 i = floor(g), f = g - i;
+  return mix(mix(tTex(i), tTex(i + vec2(1.0, 0.0)), f.x), mix(tTex(i + vec2(0.0, 1.0)), tTex(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
     const COMMON = /* glsl */ `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb; uniform vec3 uGndAmb;
 uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;
@@ -52,15 +64,18 @@ vec3 fogit(vec3 c, vec3 wp){ float f = smoothstep(uFogNear, uFogFar, distance(wp
 `;
 
     // ---------------- Byggnader (instansierade lådor med procedurella fönster) ----------------
-    const BUILD_V = /* glsl */ `
+    const BUILD_V = TERR + /* glsl */ `
 attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo;
 varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo;
 void main(){
   mat4 m = modelMatrix * instanceMatrix;
   vec4 wp = m * vec4(position, 1.0);
   vec3 s = vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
+  float dh = terrH((m * vec4(0.0, 0.0, 0.0, 1.0)).xz);
+  wp.y += dh;
+  if (uTerrOn > 0.5 && position.y < 0.001 && aInfo.w < 3.25) wp.y -= 6.0;   // grund ner i slänten
   vWP = wp.xyz; vN = normalize(mat3(m) * (normal / (s*s)));
-  vCol = aCol; vRoof = aRoof; vInfo = aInfo;
+  vCol = aCol; vRoof = aRoof; vInfo = aInfo; vInfo.y += dh;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
     const BUILD_F = COMMON + /* glsl */ `
@@ -108,11 +123,12 @@ void main(){
 }`;
 
     // ---------------- Mark (kajer, trottoarer, parker) ----------------
-    const GROUND_V = /* glsl */ `
-attribute vec3 aAlb; attribute float aKind;
+    const GROUND_V = TERR + /* glsl */ `
+attribute vec3 aAlb; attribute float aKind; attribute float aSink;
 varying vec3 vWP; varying vec3 vN; varying vec3 vAlb; varying float vKind;
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += terrH(wp.xz) - aSink;
   vWP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vAlb = aAlb; vKind = aKind;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
@@ -145,12 +161,35 @@ void main(){
   gl_FragColor = vec4(fogit(c, vWP), 1.0);
 }`;
 
+    // ---------------- Mark med backar: färgen per 4 m-ruta från en textur ----------------
+    const TGROUND_F = COMMON + /* glsl */ `
+uniform sampler2D uCells; uniform vec2 uCellsSize;
+varying vec3 vWP; varying vec3 vN; varying vec3 vAlb; varying float vKind;
+void main(){
+  vec3 n = normalize(vN);
+  vec4 t = texture2D(uCells, vWP.xz / (uCellsSize * 4.0));
+  vec3 col = t.rgb; float k = t.a * 2.0;
+  bool outside = vWP.x < 0.0 || vWP.z < 0.0 || vWP.x > uMapW || vWP.z > uMapH;
+  if (outside) { col = vec3(0.25, 0.33, 0.20); k = 2.0; }
+  if (k < 0.5) {
+    col *= 0.9 + 0.1 * hash12(floor(vWP.xz * 0.8));
+    col = mix(col, vec3(0.84, 0.86, 0.9), uSnow * 0.75);
+  } else {
+    float nz = noise2(vWP.xz * 0.06) * 0.6 + noise2(vWP.xz * 0.45) * 0.4;
+    col *= 0.74 + 0.5 * nz;
+    col = mix(col, vec3(0.9, 0.92, 0.96) * (0.9 + 0.1 * nz), uSnow * 0.95);
+  }
+  vec3 c = shade(col, n, vWP);
+  gl_FragColor = vec4(fogit(c, vWP), 1.0);
+}`;
+
     // ---------------- Vägar ----------------
-    const ROAD_V = /* glsl */ `
+    const ROAD_V = TERR + /* glsl */ `
 attribute vec3 aJ;
 varying vec3 vWP; varying vec2 vUv; varying vec3 vJ;
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += terrH(wp.xz);
   vWP = wp.xyz; vUv = uv; vJ = aJ;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
@@ -185,9 +224,9 @@ void main(){
 }`;
 
     // ---------------- Vatten ----------------
-    const WATER_V = /* glsl */ `
+    const WATER_V = TERR + /* glsl */ `
 varying vec3 vWP;
-void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += terrH(wp.xz); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
     const WATER_F = COMMON + /* glsl */ `
 varying vec3 vWP;
 void main(){
@@ -239,7 +278,7 @@ void main(){
 }`;
 
     // ---------------- Träd (instansierade, vajar i vinden) ----------------
-    const TREE_V = /* glsl */ `
+    const TREE_V = TERR + /* glsl */ `
 uniform float uTime; uniform float uIsTrunk;
 varying vec3 vWP; varying vec3 vN; varying vec3 vCol;
 void main(){
@@ -250,6 +289,7 @@ void main(){
   pos.x += sin(uTime * 1.4 + o.x * 0.05 + o.z * 0.03) * sway;
   pos.z += cos(uTime * 1.1 + o.z * 0.04) * sway * 0.6;
   vec4 wp = m * vec4(pos, 1.0);
+  wp.y += terrH(o.xz);
   vec3 s = vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
   vN = normalize(mat3(m) * (normal / (s * s)));
   vWP = wp.xyz;
@@ -278,7 +318,7 @@ void main(){
 }`;
 
     // ---------------- Kala vinterträd (korsade plan med grentextur) ----------------
-    const BARE_V = /* glsl */ `
+    const BARE_V = TERR + /* glsl */ `
 uniform float uTime;
 varying vec3 vWP; varying vec2 vUv; varying vec3 vCol;
 void main(){
@@ -288,6 +328,7 @@ void main(){
   float sway = max(pos.y - 3.0, 0.0) * 0.02;
   pos.x += sin(uTime * 1.3 + o.x * 0.05 + o.z * 0.03) * sway;
   vec4 wp = m * vec4(pos, 1.0);
+  wp.y += terrH(o.xz);
   vWP = wp.xyz; vUv = uv;
 #ifdef USE_INSTANCING_COLOR
   vCol = instanceColor;
@@ -332,9 +373,9 @@ void main(){
 }`;
 
     // ---------------- GPS-rutt (pilar som flyter framåt) ----------------
-    const ROUTE_V = /* glsl */ `
+    const ROUTE_V = TERR + /* glsl */ `
 varying vec2 vUv; varying vec3 vWP;
-void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += terrH(wp.xz); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
     const ROUTE_F = /* glsl */ `
 uniform float uTime; uniform vec3 uColor; uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;
 varying vec2 vUv; varying vec3 vWP;
@@ -356,6 +397,8 @@ void main(){
         uniforms,
         building: () => make(BUILD_V, BUILD_F),
         ground: () => make(GROUND_V, GROUND_F),
+        terrainGround: (cells, w, h) => make(GROUND_V, TGROUND_F, {}, { uCells: { value: cells }, uCellsSize: { value: new THREE.Vector2(w, h) } }),
+        TERRAIN_GLSL: TERR,
         road: () => make(ROAD_V, ROAD_F, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
         water: () => make(WATER_V, WATER_F),
         sky: () => make(SKY_V, SKY_F, { side: THREE.BackSide, depthWrite: false, depthTest: false }, { uOvercast: { value: 0 } }),

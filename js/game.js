@@ -463,7 +463,17 @@
             this.render();
         },
 
-        render() { this.renderer.render(this.scene, this.camera); },
+        render() {
+            // städer med backar: kameran lyfts lika mycket som marken den tittar på
+            const cam = this.camera, P = this.S && this.S.P;
+            const lift = MT.Terrain.on ? MT.Terrain.cameraLift(cam, P) : 0;
+            if (lift) {
+                cam.position.y += lift; cam.updateMatrixWorld();
+                if (this.world && this.world.precipMat) this.world.precipMat.uniforms.uCam.value.y += lift;
+            }
+            this.renderer.render(this.scene, this.camera);
+            if (lift) { cam.position.y -= lift; cam.updateMatrixWorld(); }
+        },
 
         update(dt) {
             const S = this.S, P = S.P;
@@ -593,6 +603,10 @@
                 }
                 if (vF > maxV) vF -= (vF - maxV) * Math.min(1, dt * 2);
             }
+            // backar: tyngdkraften drar bilen nedför, uppför går det trögare
+            let grade = 0;
+            if (MT.Terrain.on && !(P.z > 0.3)) { grade = MT.Terrain.slope(P.x, P.y, fx, fy); vF -= 9.81 * grade * dt; }
+            this.grade = grade;
             vF -= vF * C.drag * dt * (onPark ? 4 : 1);
             const grip = S.snowCover > 0.3 ? U.lerp(st.grip, st.snowGrip, Math.min(1, S.snowCover)) : st.grip;
             vS *= Math.exp(-grip * dt);
@@ -630,7 +644,7 @@
             // batteri & mätare
             const moved = Math.hypot(P.vx, P.vy) * dt;
             S.odo += moved / 1000;
-            P.battery -= moved * CFG.battery.drainPerMeter * st.drainMul * (this.boosting ? CFG.battery.boostDrainMul : 1) + dt * 0.002;
+            P.battery -= moved * CFG.battery.drainPerMeter * st.drainMul * (this.boosting ? CFG.battery.boostDrainMul : 1) * U.clamp(1 + grade * (vF >= 0 ? 4 : -4), 0.4, 1.8) + dt * 0.002;
             if (P.battery < 0) P.battery = 0;
             if (racing && P.battery < 0.5) P.battery = 0.5;
             if (P.battery < 15 && !this.lowWarned) { this.lowWarned = true; MT.Audio.lowBattery(); MT.UI.toast('Batteriet under 15 %! Tryck på Snabbladda för laddracet på 222:an, eller följ de röda ljuspelarna till närmaste Supercharger.', 'warn', 6); }
@@ -701,11 +715,12 @@
             const night = W.env.night, P = S.P;
             const uni = MT.Shaders.uniforms;
             const fx = Math.cos(P.h), fy = Math.sin(P.h);
-            uni.uHeadPos.value.set(P.x + fx * 2.3, MT.LAND_Y + 0.85, P.y + fy * 2.3);
+            const dCar = MT.Terrain.D(P.x, P.y);
+            uni.uHeadPos.value.set(P.x + fx * 2.3, MT.LAND_Y + 0.85 + dCar + (P.z || 0), P.y + fy * 2.3);
             uni.uHeadDir.value.set(fx, -0.13, fy).normalize();
             uni.uHeadOn.value = this.started ? U.smooth(0.25, 0.7, night) : 0;
             this.spot.position.copy(uni.uHeadPos.value);
-            this.spot.target.position.set(P.x + fx * 25, MT.LAND_Y, P.y + fy * 25);
+            this.spot.target.position.set(P.x + fx * 25, MT.LAND_Y + MT.Terrain.D(P.x + fx * 25, P.y + fy * 25), P.y + fy * 25);
             this.spot.intensity = this.started ? night * 1.6 : 0;
             this.envPaintT = (this.envPaintT || 0) - dt;
             if (this.envPaintT <= 0) {

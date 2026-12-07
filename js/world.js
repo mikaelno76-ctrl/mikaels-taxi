@@ -157,7 +157,7 @@
                     aInfo[i * 4] = ((seedN++ * 0.6180339) % 1);
                     aInfo[i * 4 + 1] = isRoof ? baseY + b.h : baseY;
                     aInfo[i * 4 + 2] = isRoof ? b.pitched : b.h;
-                    aInfo[i * 4 + 3] = isRoof ? 3 : b.style || 0;
+                    aInfo[i * 4 + 3] = isRoof ? 3.5 : b.style || 0;
                 });
                 g.setAttribute('aCol', new THREE.InstancedBufferAttribute(aCol, 3));
                 g.setAttribute('aRoof', new THREE.InstancedBufferAttribute(aRoof, 3));
@@ -277,6 +277,7 @@
             for (const j of J) S.push(j.s - j.R - 6, j.s - j.R, j.s, j.s + j.R, j.s + j.R + 6);
             for (let k = 1; k < J.length; k++) S.push((J[k - 1].s + J[k].s) / 2);
             const total = cum[cum.length - 1];
+            if (MT.Terrain.on) for (let s = 6; s < total; s += 6) S.push(s);   // tätare punkter så att gatan följer backarna
             S = S.filter((s) => s >= 0 && s <= total).sort((a, b) => a - b);
             const S2 = [];
             for (const s of S) if (!S2.length || s - S2[S2.length - 1] > 0.3) S2.push(s);
@@ -480,6 +481,93 @@
         }
     }
 
+    // ---------- Mark och vatten för städer med backar ----------
+    function axisList(L) {
+        const out = [];
+        for (let v = -1800; v < -400; v += 100) out.push(v);
+        for (let v = -400; v < L + 400; v += 10) out.push(v);
+        for (let v = L + 400; v <= L + 1800; v += 100) out.push(v);
+        return out;
+    }
+    function terrainGround(map, grid) {
+        const T = MT.Terrain, GT = MT.T;
+        const xs = axisList(map.W), ys = axisList(map.H), nx = xs.length, ny = ys.length;
+        const pos = new Float32Array(nx * ny * 3), nor = new Float32Array(nx * ny * 3), sink = new Float32Array(nx * ny);
+        const lakes = map.lakes.map((l) => {
+            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (const [x, y] of l.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+            return { pts: l.pts, x0, y0, x1, y1 };
+        });
+        const wet = (x, y) => {
+            if (x > 2 && y > 2 && x < map.W - 2 && y < map.H - 2) return grid.typeAt(x, y) === GT.WATER;
+            return lakes.some((l) => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && U.pointInPoly(x, y, l.pts));
+        };
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+            const k = j * nx + i, x = xs[i], y = ys[j];
+            pos[k * 3] = x; pos[k * 3 + 1] = LAND_Y; pos[k * 3 + 2] = y;
+            const n = T.normal(x, y);
+            nor[k * 3] = n[0]; nor[k * 3 + 1] = n[1]; nor[k * 3 + 2] = n[2];
+            sink[k] = wet(x, y) ? 3.4 : 0;
+        }
+        const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+        let q = 0;
+        for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+            const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+            idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        g.setAttribute('aSink', new THREE.BufferAttribute(sink, 1));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.computeBoundingSphere();
+
+        // färg per ruta: gräsmatta, trottoar, park, skog, åker, strand
+        const { GW, GH, type, parkKind, noBuild } = grid, N = GW * GH;
+        const px = new Uint8Array(N * 4), c = new THREE.Color();
+        const nearRoad = new Uint8Array(N);
+        for (let k = 0; k < N; k++) if (type[k] === GT.ROAD) {
+            const i = k % GW, j = (k / GW) | 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+                const ii = i + di, jj = j + dj;
+                if (ii >= 0 && jj >= 0 && ii < GW && jj < GH) nearRoad[jj * GW + ii] = 1;
+            }
+        }
+        const parkC = { 1: ['#557a3e', 1], 2: ['#3c5330', 2], 3: ['#7d8a52', 1], 4: ['#86827a', 0] };
+        for (let k = 0; k < N; k++) {
+            const t = type[k];
+            let col = '#5d7b3d', kind = 1;
+            if (t === GT.WATER) col = '#5e5a48';
+            else if (t === GT.ROAD) { col = '#77736c'; kind = 0; }
+            else if (t === GT.PARK) [col, kind] = parkC[parkKind[k]] || parkC[1];
+            else if (t === GT.LANDMARK || noBuild[k] === 2) { col = '#8d8980'; kind = 0; }
+            if (nearRoad[k] && t !== GT.ROAD && t !== GT.WATER && !(t === GT.PARK && parkKind[k] === 2)) { col = '#8f8b83'; kind = 0; }
+            c.set(col);
+            px[k * 4] = c.r * 255; px[k * 4 + 1] = c.g * 255; px[k * 4 + 2] = c.b * 255; px[k * 4 + 3] = (kind / 2) * 255;
+        }
+        const tex = new THREE.DataTexture(px, GW, GH, THREE.RGBAFormat, THREE.UnsignedByteType);
+        tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+        const ground = new THREE.Mesh(g, MT.Shaders.terrainGround(tex, GW, GH));
+        ground.frustumCulled = false;
+
+        // vattnet: ett glesare rutnät som följer sjöarnas nivåer
+        const wx = xs.filter((v, i) => i % 2 === 0 || i === nx - 1), wy = ys.filter((v, i) => i % 2 === 0 || i === ny - 1);
+        const wp = new Float32Array(wx.length * wy.length * 3);
+        for (let j = 0; j < wy.length; j++) for (let i = 0; i < wx.length; i++) { const k = (j * wx.length + i) * 3; wp[k] = wx[i]; wp[k + 1] = WATER_Y; wp[k + 2] = wy[j]; }
+        const wi = [];
+        for (let j = 0; j < wy.length - 1; j++) for (let i = 0; i < wx.length - 1; i++) {
+            const a = j * wx.length + i, b = a + 1, cc = a + wx.length, d = cc + 1;
+            wi.push(a, cc, b, b, cc, d);
+        }
+        const wg = new THREE.BufferGeometry();
+        wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
+        wg.setIndex(wi);
+        wg.computeBoundingSphere();
+        const water = new THREE.Mesh(wg, MT.Shaders.water());
+        water.frustumCulled = false;
+        return { ground, water };
+    }
+
     // ---------- Dag & natt ----------
     const KEYS = [
         { h: -0.32, si: 0.22, sun: [0.42, 0.5, 0.75], sky: [0.105, 0.115, 0.19], gnd: [0.06, 0.055, 0.06], top: [0.008, 0.014, 0.045], hor: [0.085, 0.08, 0.12] },
@@ -500,10 +588,15 @@
 
             const texts = MT.CITY.loading || {};
             progress(texts.water || 'Fyller på vattnet…'); await U.nextFrame();
-            const wg = new THREE.PlaneGeometry(14000, 14000, 1, 1); wg.rotateX(-Math.PI / 2);
-            const water = new THREE.Mesh(wg, MT.Shaders.water());
-            water.position.set(map.W / 2, WATER_Y, map.H / 2);
-            scene.add(water);
+            MT.Terrain.prepare(map, grid);
+            const TG = MT.Terrain.on ? terrainGround(map, grid) : null;
+            if (TG) scene.add(TG.water);
+            else {
+                const wg = new THREE.PlaneGeometry(14000, 14000, 1, 1); wg.rotateX(-Math.PI / 2);
+                const water = new THREE.Mesh(wg, MT.Shaders.water());
+                water.position.set(map.W / 2, WATER_Y, map.H / 2);
+                scene.add(water);
+            }
 
             const sky = new THREE.Mesh(new THREE.SphereGeometry(2300, 32, 16), MT.Shaders.sky());
             sky.renderOrder = -10; sky.frustumCulled = false;
@@ -515,8 +608,8 @@
             // sjöar och åar blir hål i den landmassa de ligger helt inuti
             const holes = ext.map((pts) => map.lakes.filter((k) => k.pts.every((p) => U.pointInPoly(p[0], p[1], pts))).map((k) => k.pts));
             const islands = (map.islands || []).map((i) => i.pts);
-            const land = new THREE.Mesh(landGeo(ext.concat(islands), holes, new THREE.Color('#7b7975')), MT.Shaders.ground());
-            scene.add(land);
+            if (TG) scene.add(TG.ground);
+            else scene.add(new THREE.Mesh(landGeo(ext.concat(islands), holes, new THREE.Color('#7b7975')), MT.Shaders.ground()));
             const parkCols = { park: new THREE.Color('#557a3e'), forest: new THREE.Color('#3f5631'), field: new THREE.Color('#7d8a52'), plaza: new THREE.Color('#8a8680') };
             const parkGeo = flatGeo(map.parks.map((p) => ({
                 pts: p.pts,
@@ -525,7 +618,7 @@
             })), LAND_Y + 0.02);
             const parkMat = MT.Shaders.ground();
             parkMat.polygonOffset = true; parkMat.polygonOffsetFactor = -1; parkMat.polygonOffsetUnits = -1;
-            scene.add(new THREE.Mesh(parkGeo, parkMat));
+            if (!TG) scene.add(new THREE.Mesh(parkGeo, parkMat));
             scene.add(buildPlazas(map));
 
             progress('Asfalterar gator och målar övergångsställen…'); await U.nextFrame();
@@ -567,6 +660,9 @@
             W.sun.target.position.set(0, 0, 0);
             scene.add(W.hemi, W.sun, W.sun.target);
             scene.fog = new THREE.Fog(0xaabbcc, 300, 1500);
+
+            // synlighetsbubblorna ska ligga på rätt höjd i backarna
+            if (MT.Terrain.on) for (const c of W.culls) c.sphere.center.y += MT.Terrain.D(c.sphere.center.x, c.sphere.center.z);
 
             W.frustum = new THREE.Frustum();
             W.projView = new THREE.Matrix4();
@@ -649,7 +745,10 @@
                 const uni = MT.Shaders.uniforms;
                 uni.uTime.value = time;
                 this.sky.position.copy(camera.position);
+                const lift = MT.Terrain.lastLift || 0;
+                if (lift) { camera.position.y += lift; camera.updateMatrixWorld(); }
                 this.projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+                if (lift) { camera.position.y -= lift; camera.updateMatrixWorld(); }
                 this.frustum.setFromProjectionMatrix(this.projView);
                 const far = uni.uFogFar.value + 200;
                 const cp = camera.position;

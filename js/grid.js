@@ -106,6 +106,21 @@
                 }
             }
 
+            // Glesbygd: mark långt från gatorna blir skog (husen står längs gatorna)
+            if (map.forestFar) {
+                const far = Math.ceil(map.forestFar / cs), dist = new Uint8Array(N).fill(255), q = new Int32Array(N);
+                let qh = 0, qt = 0;
+                for (let k = 0; k < N; k++) if (type[k] === T.ROAD) { dist[k] = 0; q[qt++] = k; }
+                while (qh < qt) {
+                    const k = q[qh++], d = dist[k];
+                    if (d > far) continue;
+                    const i = k % GW, j = (k / GW) | 0;
+                    const nb = [i > 0 ? k - 1 : -1, i < GW - 1 ? k + 1 : -1, j > 0 ? k - GW : -1, j < GH - 1 ? k + GW : -1];
+                    for (const n of nb) if (n >= 0 && dist[n] > d + 1) { dist[n] = d + 1; q[qt++] = n; }
+                }
+                for (let k = 0; k < N; k++) if (type[k] === T.LAND && dist[k] > far) { type[k] = T.PARK; parkKind[k] = 2; }
+            }
+
             const idx = (x, y) => {
                 const i = Math.floor(x / cs), j = Math.floor(y / cs);
                 if (i < 0 || j < 0 || i >= GW || j >= GH) return -1;
@@ -145,6 +160,12 @@
                     noBuild[k] = 1;
                     if (type[k] !== T.ROAD && type[k] !== T.WATER) type[k] = T.LANDMARK;
                 });
+                // fri yta mellan fasaden och gatan (inga hus som skymmer skylten)
+                if (L.front && L.apron) {
+                    const [fx, fy] = L.front, a = L.apron, x0 = L.x - L.w / 2, y0 = L.y - L.d / 2, x1 = L.x + L.w / 2, y1 = L.y + L.d / 2;
+                    const r = fx > 0 ? [x1, y0 - 4, x1 + a, y1 + 4] : fx < 0 ? [x0 - a, y0 - 4, x0, y1 + 4] : fy > 0 ? [x0 - 4, y1, x1 + 4, y1 + a] : [x0 - 4, y0 - a, x1 + 4, y0];
+                    markRect(r[0], r[1], r[2], r[3], (k) => { if (type[k] === T.LAND || type[k] === T.PARK) { noBuild[k] = Math.max(noBuild[k], 1); if (type[k] === T.PARK && parkKind[k] === 2) type[k] = T.LAND; } });
+                }
             }
 
             // 7. Hållplatser: lägg dem på trottoaren bredvid närmaste gata

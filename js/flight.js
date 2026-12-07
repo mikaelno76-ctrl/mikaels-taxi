@@ -369,6 +369,11 @@
                 car.body.rotation.x = -Math.atan(-gx * fy + gy * fx);
             }
         }
+        // på ett tak i en backe: huset står plant på sin mittpunkt, bilen följer huset
+        if (MT.Terrain.on && z > 0.5 && H) {
+            const b = roofUnder(P.x, P.y);
+            if (b) car.group.position.y += MT.Terrain.D(b.x + b.w / 2, b.y + b.d / 2) - MT.Terrain.D(P.x, P.y);
+        }
         const hgt = Math.max(0, z - Math.max(g, -1.6));
         car.shadow.position.y = -hgt + 0.04;
         const s = 1 + hgt * 0.025;
