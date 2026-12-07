@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -66,7 +67,7 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Taxi Street Capture 0.4");
+        title.setText("Taxi Street Capture 0.5");
         title.setTextSize(24);
         root.addView(title);
 
@@ -104,7 +105,7 @@ public class MainActivity extends ComponentActivity {
         root.addView(heading("Bildstorlek"));
         root.addView(small("Större bilder visar fönster och detaljer bättre men tar mer plats."));
         RadioGroup sizes = new RadioGroup(this);
-        int cur = prefs.getInt("size", 1);
+        int cur = prefs.getInt("size", 2);
         for (int i = 0; i < Lenses.SIZE_LABELS.length; i++) {
             RadioButton r = new RadioButton(this);
             r.setText(Lenses.SIZE_LABELS[i]);
@@ -117,6 +118,20 @@ public class MainActivity extends ComponentActivity {
             settingsChanged();
         });
         root.addView(sizes);
+
+        // ---- skärpa ----
+        root.addView(heading("Skärpa"));
+        CheckBox sharp = new CheckBox(this);
+        sharp.setText("Fartkameraläge");
+        sharp.setChecked(prefs.getBoolean("sharp", true));
+        sharp.setOnCheckedChangeListener((c, on) -> {
+            prefs.edit().putBoolean("sharp", on).apply();
+            settingsChanged();
+        });
+        root.addView(sharp);
+        root.addView(small("Kort slutartid så att husen inte blir utsmetade när bilen rör sig, och fast fokus långt bort "
+                + "så att kameran inte ställer skärpan på smuts eller reflexer i vindrutan. Bilderna blir lite brusigare "
+                + "och ljusare, himlen kan bli vit, men fönster och kanter blir skarpa. Det är meningen."));
 
         // ---- avstånd ----
         root.addView(heading("Avstånd"));

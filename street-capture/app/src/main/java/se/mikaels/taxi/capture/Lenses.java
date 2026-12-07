@@ -46,11 +46,12 @@ final class Lenses {
     }
 
     /** Bildstorlekar (4:3). Index sparas i inställningarna. */
-    static final Size[] SIZES = {new Size(1280, 960), new Size(1920, 1440), new Size(2560, 1920)};
+    static final Size[] SIZES = {new Size(1280, 960), new Size(1920, 1440), new Size(2560, 1920), new Size(4000, 3000)};
     static final String[] SIZE_LABELS = {
-            "Standard 1280 × 960 (ca 0,2 MB per bild)",
-            "Detaljer 1920 × 1440 (ca 0,5 MB per bild)",
-            "Max 2560 × 1920 (ca 0,9 MB per bild)"};
+            "Liten 1280 × 960 (ca 0,4 MB per bild)",
+            "Mellan 1920 × 1440 (ca 0,9 MB per bild)",
+            "Stor 2560 × 1920 (ca 1,5 MB per bild), rekommenderas",
+            "Full 4000 × 3000 (ca 3,5 MB per bild)"};
 
     private Lenses() {
     }
@@ -120,7 +121,7 @@ final class Lenses {
     }
 
     static Size size(SharedPreferences prefs) {
-        int i = Math.max(0, Math.min(SIZES.length - 1, prefs.getInt("size", 1)));
+        int i = Math.max(0, Math.min(SIZES.length - 1, prefs.getInt("size", 2)));
         return SIZES[i];
     }
 }
