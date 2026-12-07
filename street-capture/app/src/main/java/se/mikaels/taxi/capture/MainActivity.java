@@ -1,7 +1,6 @@
 package se.mikaels.taxi.capture;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,23 +9,47 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.Camera;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.content.ContextCompat;
+
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.List;
+
 /**
- * Huvudskärmen: välj avstånd mellan bilderna och aktivera kameraläget.
- * Bara bakkameran används. Den ska peka ut genom vindrutan, aldrig in i bilen.
+ * Huvudskärmen: välj lins, bildstorlek och avstånd mellan bilderna, titta genom
+ * kameran och aktivera kameraläget. Bara bakkameran används. Den ska peka ut
+ * genom vindrutan, aldrig in i bilen.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
 
     private static final int REQ_CAMERA_GPS = 1;
     private static final int REQ_NOTIFICATIONS = 2;
+    private static final int REQ_PREVIEW = 3;
 
     private SharedPreferences prefs;
     private TextView distanceLabel;
+    private TextView previewNote;
+    private RadioGroup lensGroup;
+    private PreviewView previewView;
+    private Button previewButton;
+    private ProcessCameraProvider provider;
+    private List<Lenses.Lens> lenses;
+    private boolean previewOn = false;
     private int meters = 25;
     private boolean waitingForOverlay = false;
 
@@ -36,12 +59,14 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         meters = CaptureService.clampMeters(prefs.getInt("meters", 25));
 
+        ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(32, 72, 32, 32);
+        root.setPadding(32, 72, 32, 48);
+        scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Taxi Street Capture 0.3");
+        title.setText("Taxi Street Capture 0.4");
         title.setTextSize(24);
         root.addView(title);
 
@@ -51,6 +76,50 @@ public class MainActivity extends Activity {
         intro.setPadding(0, 12, 0, 24);
         root.addView(intro);
 
+        // ---- lins ----
+        root.addView(heading("Lins"));
+        TextView lensHelp = small("Vidvinkeln får med mest av gatan och husen och är förvald. "
+                + "Porträttläget i telefonens kameraapp använder huvudkameran eller telelinsen och ser alltså mindre, inte mer.");
+        root.addView(lensHelp);
+        lensGroup = new RadioGroup(this);
+        root.addView(lensGroup);
+        TextView loading = small("Letar efter kamerorna…");
+        lensGroup.addView(loading);
+
+        // ---- titta genom kameran ----
+        previewButton = new Button(this);
+        previewButton.setText("Titta genom kameran");
+        root.addView(previewButton);
+        previewButton.setOnClickListener(v -> togglePreview());
+        previewNote = small("");
+        root.addView(previewNote);
+        previewView = new PreviewView(this);
+        previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
+        previewView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (getResources().getDisplayMetrics().widthPixels * 4 / 3f * 0.85f)));
+        previewView.setVisibility(PreviewView.GONE);
+        root.addView(previewView);
+
+        // ---- bildstorlek ----
+        root.addView(heading("Bildstorlek"));
+        root.addView(small("Större bilder visar fönster och detaljer bättre men tar mer plats."));
+        RadioGroup sizes = new RadioGroup(this);
+        int cur = prefs.getInt("size", 1);
+        for (int i = 0; i < Lenses.SIZE_LABELS.length; i++) {
+            RadioButton r = new RadioButton(this);
+            r.setText(Lenses.SIZE_LABELS[i]);
+            r.setId(1000 + i);
+            sizes.addView(r);
+            if (i == cur) r.setChecked(true);
+        }
+        sizes.setOnCheckedChangeListener((g, id) -> {
+            prefs.edit().putInt("size", id - 1000).apply();
+            settingsChanged();
+        });
+        root.addView(sizes);
+
+        // ---- avstånd ----
+        root.addView(heading("Avstånd"));
         distanceLabel = new TextView(this);
         distanceLabel.setTextSize(17);
         root.addView(distanceLabel);
@@ -74,18 +143,17 @@ public class MainActivity extends Activity {
             @Override
             public void onStopTrackingTouch(SeekBar s) {
                 prefs.edit().putInt("meters", meters).apply();
-                if (isServiceRunning()) {
-                    startService(new Intent(MainActivity.this, CaptureService.class)
-                            .setAction(CaptureService.ACTION_SETTINGS)
-                            .putExtra(CaptureService.EXTRA_METERS, meters));
-                }
+                settingsChanged();
             }
         });
 
         Button start = new Button(this);
         start.setText("Starta kameraläget");
         root.addView(start);
-        start.setOnClickListener(v -> activate());
+        start.setOnClickListener(v -> {
+            stopPreview();
+            activate();
+        });
 
         Button stop = new Button(this);
         stop.setText("Avsluta kameraläget");
@@ -95,18 +163,137 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Kameraläget avslutat", Toast.LENGTH_SHORT).show();
         });
 
-        TextView help = new TextView(this);
-        help.setPadding(0, 24, 0, 0);
-        help.setText("Så här gör du:\n"
-                + "1. Sätt fast telefonen med bakkameran ut genom vindrutan.\n"
-                + "2. Tryck Starta kameraläget medan bilen står still och ge de behörigheter som frågas efter.\n"
-                + "3. Växla till Waze. Insamlingen är redan igång, du behöver inte röra telefonen under körning.\n"
-                + "4. Den flytande knappen visar antal bilder och läge. Tryck för att pausa, dra för att flytta.\n\n"
+        TextView help = small("Så här gör du:\n"
+                + "1. Sätt fast telefonen med bakkameran ut genom vindrutan, gärna lite uppåtvinklad.\n"
+                + "2. Tryck Titta genom kameran och kontrollera att gatan och husen syns.\n"
+                + "3. Tryck Starta kameraläget medan bilen står still och ge de behörigheter som frågas efter.\n"
+                + "4. Växla till Waze. Insamlingen är redan igång, du behöver inte röra telefonen under körning.\n"
+                + "5. Den flytande knappen visar antal bilder och läge. Tryck för att pausa, dra för att flytta.\n\n"
                 + "Bilderna hamnar i Bilder/TaxiStreetCapture. Inget skickas någonstans. "
                 + "Granska och sudda ansikten och registreringsskyltar innan något publiceras.");
+        help.setPadding(0, 24, 0, 0);
         root.addView(help);
 
-        setContentView(root);
+        setContentView(scroll);
+        loadCameras();
+    }
+
+    private TextView heading(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(19);
+        t.setPadding(0, 28, 0, 4);
+        return t;
+    }
+
+    private TextView small(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(14);
+        t.setPadding(0, 4, 0, 8);
+        return t;
+    }
+
+    // ------------------------------------------------------------------ linser
+
+    private void loadCameras() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            lensGroup.removeAllViews();
+            lensGroup.addView(small("Tryck Titta genom kameran och ge appen tillgång till kameran, så visas linserna här."));
+            return;
+        }
+        final ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
+        future.addListener(() -> {
+            try {
+                provider = future.get();
+                showLenses();
+            } catch (Exception e) {
+                lensGroup.removeAllViews();
+                lensGroup.addView(small("Kunde inte läsa kamerorna: " + e.getMessage()));
+            }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void showLenses() {
+        lenses = Lenses.list(provider);
+        lensGroup.removeAllViews();
+        lensGroup.setOnCheckedChangeListener(null);
+        if (lenses.isEmpty()) {
+            lensGroup.addView(small("Hittade ingen bakkamera."));
+            return;
+        }
+        Lenses.Lens chosen = Lenses.chosen(provider, prefs);
+        for (int i = 0; i < lenses.size(); i++) {
+            Lenses.Lens l = lenses.get(i);
+            RadioButton r = new RadioButton(this);
+            r.setText(l.label + (i == 0 ? " – rekommenderas" : ""));
+            r.setId(2000 + i);
+            lensGroup.addView(r);
+            if (chosen != null && chosen.key().equals(l.key())) r.setChecked(true);
+        }
+        lensGroup.setOnCheckedChangeListener((g, id) -> {
+            int i = id - 2000;
+            if (i < 0 || i >= lenses.size()) return;
+            prefs.edit().putString("lens", lenses.get(i).key()).apply();
+            settingsChanged();
+            if (previewOn) startPreview();
+        });
+    }
+
+    // ------------------------------------------------------------------ förhandsvisning
+
+    private void togglePreview() {
+        if (previewOn) {
+            stopPreview();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_PREVIEW);
+            return;
+        }
+        if (isServiceRunning()) {
+            previewNote.setText("Kameraläget använder kameran just nu. Avsluta kameraläget för att titta genom linsen.");
+            return;
+        }
+        startPreview();
+    }
+
+    private void startPreview() {
+        if (provider == null) {
+            loadCameras();
+            previewNote.setText("Kameran startar, tryck igen om en sekund.");
+            return;
+        }
+        try {
+            Lenses.Lens lens = Lenses.chosen(provider, prefs);
+            Preview p = new Preview.Builder().build();
+            p.setSurfaceProvider(previewView.getSurfaceProvider());
+            provider.unbindAll();
+            Camera cam = provider.bindToLifecycle(this, Lenses.selector(provider, lens), p);
+            if (lens != null && lens.zoom < 0.99f) cam.getCameraControl().setZoomRatio(lens.zoom);
+            previewView.setVisibility(PreviewView.VISIBLE);
+            previewOn = true;
+            previewButton.setText("Stäng kameravyn");
+            previewNote.setText(lens == null ? "" : "Så här mycket ser " + lens.label.toLowerCase() + ". Det är exakt det som hamnar på bild.");
+        } catch (Exception e) {
+            previewNote.setText("Kunde inte visa kameran: " + e.getMessage());
+        }
+    }
+
+    private void stopPreview() {
+        try {
+            if (provider != null) provider.unbindAll();
+        } catch (Exception ignored) {
+        }
+        previewOn = false;
+        if (previewView != null) previewView.setVisibility(PreviewView.GONE);
+        if (previewButton != null) previewButton.setText("Titta genom kameran");
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopPreview();
     }
 
     @Override
@@ -116,6 +303,16 @@ public class MainActivity extends Activity {
         if (waitingForOverlay && Settings.canDrawOverlays(this)) {
             waitingForOverlay = false;
             activate();
+        }
+    }
+
+    // ------------------------------------------------------------------ övrigt
+
+    private void settingsChanged() {
+        if (isServiceRunning()) {
+            startService(new Intent(MainActivity.this, CaptureService.class)
+                    .setAction(CaptureService.ACTION_SETTINGS)
+                    .putExtra(CaptureService.EXTRA_METERS, meters));
         }
     }
 
@@ -165,6 +362,13 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_PREVIEW) {
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                loadCameras();
+                previewNote.setText("Tryck Titta genom kameran igen.");
+            }
+            return;
+        }
         if (requestCode == REQ_NOTIFICATIONS) {
             activate();                      // fortsätt oavsett svar
             return;
@@ -173,6 +377,7 @@ public class MainActivity extends Activity {
             boolean ok = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                     && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
             if (ok) {
+                loadCameras();
                 activate();
             } else {
                 Toast.makeText(this, "Appen behöver kamera och exakt plats. Ge dem under Inställningar → Appar → Taxi Street Capture.",
