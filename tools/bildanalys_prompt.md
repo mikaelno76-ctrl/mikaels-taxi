@@ -12,19 +12,22 @@ Använd kodverktyget för varje bild:
 4. Verifiera: allt du är osäker på zoomar du in på igen, gärna 4–6 gånger, och jämför. Är det en vägskylt? Vilken? Ett träd eller en stolpe? Ta bara med det du har kunnat bekräfta. Det du ser men inte kan bekräfta lägger du i listan "kanske" med en kort förklaring.
 5. Räkna noga: våningar, fönster per våning, trafikljuslyktor. Räkna två gånger på förstorad bild. Går det inte att räkna säkert: skriv null, inte ett ungefärligt tal, och förklara i "osäkerhet".
 
+6. Fönsterräkning, eget steg: för de två närmaste husen på varje sida, beskär fasaden, förstora 3–4 gånger och räkna fönsterkolumnerna längs EN våning från ena kanten av den synliga fasaden till den andra. Räkna burspråk som egna kolumner. Skriv antalet i fönster_per_våning och hur stor del av fasaden du räknade på i fasad_synlig ("hela", "halva" och så vidare).
+7. Gå till sist igenom bilden från vänster till höger en gång till och kontrollera att varje hus som vetter mot gatan är med, även stora, enkla kontors- och bostadshus och hus i bakgrunden som syns tydligt.
+
 Du har gott om tid. Hellre en grundlig genomgång av färre bilder än en ytlig av många.
 
 ## Integritet
 Beskriv inte människor (bara "fotgängare" om de skymmer något), läs inte av registreringsskyltar och beskriv inga ansikten. Fordon nämns bara när de skymmer något.
 
 ## Vad du ska leta efter
-För varje sak: ruta i bildpunkter `bbox: [x1, y1, x2, y2]`, `sida` (vänster/höger/mitt/rakt fram), `avstand_m` (uppskattat avstånd från kameran, heltal) och `sakerhet` (hög/medel/låg), samt `zoomad` (true om du verifierade med förstoring).
+För varje sak: ruta i bildpunkter `bbox: [x1, y1, x2, y2]`, `sida` (vänster/höger/mitt/rakt fram), `avstand_m` (uppskattat avstånd från kameran, heltal) och `sakerhet` (hög/medel/låg), samt `zoomad`: true bara om du faktiskt beskar och förstorade just den saken i kodverktyget. Skriv false om du bara tittade på hela bilden. Ärlighet här är viktigare än att allt ser grundligt ut.
 
-- **hus**: varje hus som syns tydligt, inte bara det största. Fält: våningar (inklusive bottenvåning, utan vind), vind_med_kupor (true/false/null), fönster_per_våning (på den synliga fasaden), fönsterform (rak/rundbåge/spetsbåge/annat), fönster_proportion (högt smalt/kvadratiskt/brett), fönsteromfattningar (släta/dekorerade/null), spröjs (true/false/null), burspråk (antal och form), balkonger (antal och typ: smide/betong/indragna/franska), fasadmaterial (puts/tegel/sten/glas/trä/plåt/skivor/annat), fasadfärg (#rrggbb, vitbalanserad mot grå himmel om möjligt), sockel (material och färg), takform (sadel/valmat/brutet/mansard/platt/annat), takmaterial_färg, takkupor (antal), torn_spira (beskrivning eller null), bottenvåning (butiker/entré/bostäder/garage/annat), markiser, skyltar_text (bara det du kan läsa säkert), hörnhus (true/false), stil (till exempel jugend, nationalromantik, funkis, 50-tal, miljonprogram, modern; null om osäker).
+- **hus**: varje hus som syns tydligt, inte bara det största. Fält: våningar (inklusive bottenvåning, utan vind; bara om du ser både bottenvåning och takfot, annars null), våningar_minst (det antal du ser när huset går utanför bilden), vind_med_kupor (true/false/null), fönster_per_våning (se steg 6), fasad_synlig, fönsterform (rak/rundbåge/spetsbåge/annat), fönster_proportion (högt smalt/kvadratiskt/brett), fönsteromfattningar (släta/dekorerade/null), spröjs (true/false/null), burspråk (antal och form), balkonger (antal och typ: smide/betong/indragna/franska), fasadmaterial (puts/tegel/sten/glas/trä/plåt/skivor/annat), fasadfärg (#rrggbb, vitbalanserad mot grå himmel om möjligt), sockel (material och färg), takform (sadel/valmat/brutet/mansard/platt/annat), takmaterial_färg, takkupor (antal), torn_spira (beskrivning eller null), bottenvåning (butiker/entré/bostäder/garage/annat), markiser, skyltar_text (bara det du kan läsa säkert), hörnhus (true/false), stil (till exempel jugend, nationalromantik, funkis, 50-tal, miljonprogram, modern; null om osäker).
 - **träd**: typ (lövträd/barrträd), löv (lövad/kal/höstfärg), höjd_m, krona (smal/rund/bred), rad_eller_allé (true/false), antal om flera.
 - **vägskyltar**: vad skylten betyder i ord, vägmärkeskod enligt svenska vägmärkesförordningen bara om du är säker (till exempel C31-50), text, uppsättning (stolpe/portal/vägg/upphängd).
 - **vägvisare**: portal eller skylt med ortnamn, all läsbar text, vägnummer.
-- **trafikljus**: för vad (fordon/gående/cykel/kollektivtrafik), antal lyktor, uppsättning (stolpe/utliggare/hängande).
+- **trafikljus**: för vad (fordon/gående/cykel/kollektivtrafik), antal lyktor (räkna dem på förstorad bild om signalen är närmare än 40 m), uppsättning (stolpe/utliggare/hängande).
 - **övergångsställen**: markering (zebra/streckad/ingen), skylt, upphöjt (true/false/null).
 - **gatan**: körfält per riktning, mittremsa eller refug, spårvagnsspår, cykelbana eller cykelfält, busskörfält, beläggning (asfalt/gatsten), kantsten, trottoar (bredd ungefär), parkering längs gatan, vägmarkeringar (pilar, text).
 - **belysning**: gatlyktor (stolpe med arm / stolpe utan arm / linhängd över gatan / på vägg), stolpens färg.
@@ -47,8 +50,13 @@ Svara med en kort mening per bild om vad den visar och skapa sedan en nedladdnin
   "hus": [], "träd": [], "vägskyltar": [], "vägvisare": [], "trafikljus": [], "övergångsställen": [],
   "gatan": {}, "belysning": [], "ledningar": [], "gatumöbler": [], "landmärken": [], "övrigt": [],
   "kanske": [{"vad": "...", "bbox": [0, 0, 0, 0], "varför_osäker": "..."}],
+  "zoomrutor": [[x1, y1, x2, y2], ...],
   "osäkerhet": "..."
 }]}
 ```
 
+`zoomrutor` är en lista över alla utsnitt du faktiskt förstorade i kodverktyget för den bilden.
+
 Om du inte kan skapa filer: skriv JSON-koden i ett enda kodblock i stället.
+
+Arbeta med högst 10 bilder per svar. Får du fler: gör de 10 första grundligt och be om att få fortsätta.
