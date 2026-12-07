@@ -1,0 +1,52 @@
+name: Build Taxi Street Capture APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [street-capture]
+    paths:
+      - 'street-capture/**'
+      - '.github/workflows/street-capture.yml'
+  pull_request:
+    paths:
+      - 'street-capture/**'
+      - '.github/workflows/street-capture.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Installerar Android-verktygen, godkänner licenserna och lägger sdkmanager i PATH
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        working-directory: street-capture
+        run: gradle :app:assembleDebug --stacktrace
+      - name: Rename APK
+        run: cp street-capture/app/build/outputs/apk/debug/app-debug.apk Taxi-Street-Capture.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Taxi-Street-Capture-debug
+          path: Taxi-Street-Capture.apk
+      # Direktlänk för mobilen: ersätter förra bygget under releasen "street-capture-senaste"
+      - name: Publish download link
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete street-capture-senaste --yes --cleanup-tag || true
+          gh release create street-capture-senaste Taxi-Street-Capture.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Taxi Street Capture – senaste bygget" \
+            --notes "Byggd automatiskt från grenen street-capture (${GITHUB_SHA::7}). Ladda ner Taxi-Street-Capture.apk på telefonen och installera."
