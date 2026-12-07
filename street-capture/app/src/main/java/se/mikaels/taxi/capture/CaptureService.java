@@ -51,6 +51,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 
 /**
@@ -470,8 +471,12 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, "T");
         ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, Math.round(dir * 100) + "/100");
         long kmh = l.hasSpeed() ? Math.round(l.getSpeed() * 3.6) : -1;
+        // Android nollställer EXIF-platsfälten när en bild delas till en annan app. Därför
+        // ligger position och riktning också i kommentaren, som följer med vid delning.
         ex.setAttribute(ExifInterface.TAG_USER_COMMENT, "utc_ms=" + time + ";riktning=" + source
-                + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh);
+                + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh
+                + String.format(Locale.US, ";lat=%.6f;lon=%.6f;riktning_grader=%.1f",
+                        l.getLatitude(), l.getLongitude(), dir));
         ex.saveAttributes();
     }
 
