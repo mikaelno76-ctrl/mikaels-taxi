@@ -122,6 +122,10 @@
                     b.addEventListener('click', () => { if (C.id !== MT.CITY.id) { this.loading('Kör till ' + C.name + '…', 0.05); MT.switchCity(C.id); } });
                     pick.appendChild(b);
                 }
+                // källor för kartdata (krävs av OpenStreetMaps licens)
+                let cr = $('city-credits');
+                if (!cr) { cr = document.createElement('p'); cr.id = 'city-credits'; pick.after(cr); }
+                cr.textContent = MT.CITY.credits || '';
             }
             const seg = $('m-city');
             if (seg) {
