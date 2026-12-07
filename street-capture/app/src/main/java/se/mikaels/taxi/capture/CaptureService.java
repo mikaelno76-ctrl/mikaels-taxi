@@ -34,9 +34,11 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 
+import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.resolutionselector.AspectRatioStrategy;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -87,6 +89,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
     private SensorManager sm;
     private ProcessCameraProvider provider;
     private ImageCapture camera;
+    private Lenses.Lens lens;           // vald lins (vidvinkel som standard)
 
     private Location fix;
     private Location lastShot;
@@ -144,6 +147,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         }
         if (ACTION_SETTINGS.equals(action)) {
             meters = clampMeters(intent.getIntExtra(EXTRA_METERS, meters));
+            unbindCamera();                  // ny lins eller bildstorlek gäller från nästa bild
             refresh();
             return START_NOT_STICKY;
         }
@@ -364,8 +368,12 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 status = "Bakkamera saknas";
                 return false;
             }
+            android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+            lens = Lenses.chosen(provider, prefs);
+            CameraSelector sel = Lenses.selector(provider, lens);
             ResolutionSelector rs = new ResolutionSelector.Builder()
-                    .setResolutionStrategy(new ResolutionStrategy(new Size(1280, 720),
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(new ResolutionStrategy(Lenses.size(prefs),
                             ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
                     .build();
             ImageCapture ic = new ImageCapture.Builder()
@@ -374,7 +382,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                     .setJpegQuality(75)
                     .build();
             provider.unbindAll();
-            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, ic);
+            Camera cam = provider.bindToLifecycle(this, sel, ic);
+            if (lens != null && lens.zoom < 0.99f) cam.getCameraControl().setZoomRatio(lens.zoom);
             camera = ic;
             cameraReadyAt = SystemClock.elapsedRealtime() + WARMUP_MS;
             return true;
@@ -513,7 +522,9 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                         l.getLatitude(), l.getLongitude(), dir)
                 + (tilt != null ? String.format(Locale.US, ";lutning_grader=%.1f", tilt) : "")
                 + altitudeFields(l)
-                + (hpa != null ? String.format(Locale.US, ";tryck_hpa=%.2f", hpa) : ""));
+                + (hpa != null ? String.format(Locale.US, ";tryck_hpa=%.2f", hpa) : "")
+                + (lens != null ? String.format(Locale.US, ";kamera=%s;zoom=%.2f;synfalt_staende_grader=%.1f;synfalt_liggande_grader=%.1f",
+                        lens.id, lens.zoom, lens.fovPortrait, lens.fovLandscape) : ""));
         ex.saveAttributes();
     }
 
