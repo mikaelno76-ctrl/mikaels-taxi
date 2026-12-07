@@ -419,6 +419,16 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         return (magnetic + field.getDeclination() + 360) % 360;
     }
 
+    /** Kamerans lutning mot horisonten i grader: plus = pekar uppåt, minus = pekar nedåt. */
+    private Double pitch() {
+        if (rotation == null || SystemClock.elapsedRealtime() - sensorTime > 5000) return null;
+        float[] r = new float[9];
+        SensorManager.getRotationMatrixFromVector(r, rotation);
+        // Bakkameran tittar längs telefonens negativa Z-axel; r[8] är Z-axelns uppåtkomponent.
+        double up = Math.max(-1.0, Math.min(1.0, -r[8]));
+        return Math.toDegrees(Math.asin(up));
+    }
+
     // ------------------------------------------------------------------ fotografering
 
     private void capture(final Location l, final double dir, final String source) {
@@ -427,6 +437,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         busy = true;
         lastShotAt = SystemClock.elapsedRealtime();
         final long time = System.currentTimeMillis();
+        final Double tilt = pitch();
         final long token = generation;
         final String name = "taxi_" + time + ".jpg";
         final File tmp = new File(getCacheDir(), name);
@@ -449,7 +460,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                     public void onImageSaved(ImageCapture.OutputFileResults result) {
                         try {
                             if (token != generation) return;
-                            writeExif(tmp, l, dir, source, time);
+                            writeExif(tmp, l, dir, source, time, tilt);
                             publish(tmp, name);
                             lastShot = l;
                             count++;
@@ -465,7 +476,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 });
     }
 
-    private void writeExif(File file, Location l, double dir, String source, long time) throws IOException {
+    private void writeExif(File file, Location l, double dir, String source, long time, Double tilt) throws IOException {
         ExifInterface ex = new ExifInterface(file.getAbsolutePath());
         ex.setGpsInfo(l);
         ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, "T");
@@ -476,7 +487,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         ex.setAttribute(ExifInterface.TAG_USER_COMMENT, "utc_ms=" + time + ";riktning=" + source
                 + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh
                 + String.format(Locale.US, ";lat=%.6f;lon=%.6f;riktning_grader=%.1f",
-                        l.getLatitude(), l.getLongitude(), dir));
+                        l.getLatitude(), l.getLongitude(), dir)
+                + (tilt != null ? String.format(Locale.US, ";lutning_grader=%.1f", tilt) : ""));
         ex.saveAttributes();
     }
 
