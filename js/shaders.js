@@ -66,9 +66,9 @@ vec3 fogit(vec3 c, vec3 wp){ float f = smoothstep(uFogNear, uFogFar, distance(wp
     // ---------------- Byggnader (instansierade lådor med procedurella fönster) ----------------
     const BUILD_V = TERR + /* glsl */ `
 attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo;
-varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU; varying vec4 vWin;
 void main(){
-  vU = -1.0e6;
+  vU = -1.0e6; vWin = vec4(0.0);
   mat4 m = modelMatrix * instanceMatrix;
   vec4 wp = m * vec4(position, 1.0);
   vec3 s = vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
@@ -81,18 +81,18 @@ void main(){
 }`;
     // Riktiga hus (fotavtryck): väggarna har en egen koordinat längs fasaden (aU)
     const FOOT_V = TERR + /* glsl */ `
-attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo; attribute float aU; attribute vec2 aC;
-varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
+attribute vec3 aCol; attribute vec3 aRoof; attribute vec4 aInfo; attribute float aU; attribute vec2 aC; attribute vec4 aWin;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU; varying vec4 vWin;
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
   float dh = terrH(aC);
   wp.y += dh;
   if (uTerrOn > 0.5 && position.y < aInfo.y + 0.01) wp.y -= 6.0;
-  vWP = wp.xyz; vN = normal; vCol = aCol; vRoof = aRoof; vInfo = aInfo; vInfo.y += dh; vU = aU;
+  vWP = wp.xyz; vN = normal; vCol = aCol; vRoof = aRoof; vInfo = aInfo; vInfo.y += dh; vU = aU; vWin = aWin;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
     const BUILD_F = COMMON + /* glsl */ `
-varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU;
+varying vec3 vWP; varying vec3 vN; varying vec3 vCol; varying vec3 vRoof; varying vec4 vInfo; varying float vU; varying vec4 vWin;
 void main(){
   vec3 n = normalize(vN);
   float seed = vInfo.x, baseY = vInfo.y, H = vInfo.z, style = vInfo.w;
@@ -106,12 +106,13 @@ void main(){
   } else {
     bool modern = style > 0.5 && style < 1.5;
     float h = vU > -1.0e5 ? vU : (abs(n.x) > 0.5 ? vWP.z : vWP.x);
-    float fh = modern ? 3.7 : 3.3;
+    float fh = vWin.x > 0.0 ? vWin.x : (modern ? 3.7 : 3.3);          // våningshöjd, avläst från bilderna om den finns
     float fy = y / fh; float fl = floor(fy); float fyf = fract(fy);
-    float cw = modern ? 1.9 : 3.0;
+    float cw = vWin.y > 0.0 ? vWin.y : (modern ? 1.9 : 3.0);
     float fx = h / cw; float cl = floor(fx); float fxf = fract(fx);
-    float ww = modern ? 0.9 : (style > 1.5 ? 0.40 : 0.50);
+    float ww = vWin.z > 0.0 ? vWin.z : (modern ? 0.9 : (style > 1.5 ? 0.40 : 0.50));
     float wh0 = modern ? 0.12 : 0.30, wh1 = modern ? 0.92 : 0.86;
+    if (vWin.w > 0.0) { wh0 = 0.55 - vWin.w * 0.5; wh1 = wh0 + vWin.w; }
     float win = step(0.5 - ww * 0.5, fxf) * step(fxf, 0.5 + ww * 0.5) * step(wh0, fyf) * step(fyf, wh1);
     float topFloors = floor((H - 0.6) / fh);
     win *= step(1.0, fl) * step(fl, topFloors - 1.0);

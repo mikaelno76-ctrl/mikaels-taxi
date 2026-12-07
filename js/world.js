@@ -369,9 +369,18 @@
         return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
     }
 
-    function buildStreetlights(scene, map, graph, culls) {
+    function buildStreetlights(scene, map, graph, culls, grid) {
         const lamps = [];
-        map.roads.forEach((r, ri) => {
+        // riktiga gatlyktor från kartan: armen pekar mot närmaste gata
+        if (map.lamps) for (let k = 0; k + 1 < map.lamps.length; k += 2) {
+            const x = map.lamps[k], y = map.lamps[k + 1];
+            if (grid.typeAt(x, y) === MT.T.WATER) continue;
+            const n = grid.nearestRoad(x, y);
+            let ux = 0, uy = 1;
+            if (n) { const L = Math.hypot(n.x - x, n.y - y); if (L > 0.3) { ux = (n.x - x) / L; uy = (n.y - y) / L; } }
+            lamps.push({ x, y, ang: Math.atan2(-uy, ux), hx: x + ux * 1.6, hy: y + uy * 1.6 });
+        }
+        if (!map.lamps) map.roads.forEach((r, ri) => {
             const P = r.pts.map((p) => ({ x: p[0], y: p[1] }));
             const L = U.polyLen(P);
             const J = graph.lineJunctions[ri] || [];
@@ -635,6 +644,73 @@
         return { ground, water };
     }
 
+    // ---------- Parkbänkar (riktiga platser från kartan) ----------
+    function buildBenches(scene, map, grid, culls) {
+        const list = [];
+        for (let k = 0; k + 1 < map.benches.length; k += 2) {
+            const x = map.benches[k], y = map.benches[k + 1], t = grid.typeAt(x, y);
+            if (t === MT.T.WATER || t === MT.T.ROAD || t === MT.T.BUILDING) continue;
+            const n = grid.nearestRoad(x, y);
+            list.push({ x, y, ang: n ? Math.atan2(n.x - x, n.y - y) : 0 });
+        }
+        const seat = new THREE.BoxGeometry(1.8, 0.08, 0.45); seat.translate(0, 0.45, 0);
+        const back = new THREE.BoxGeometry(1.8, 0.4, 0.06); back.translate(0, 0.72, -0.22);
+        const legs = new THREE.BoxGeometry(1.6, 0.45, 0.35); legs.translate(0, 0.22, 0);
+        const geo = U.mergeColored([{ geo: seat, color: '#7a5538' }, { geo: back, color: '#7a5538' }, { geo: legs, color: '#2f3236' }]);
+        const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), ax = new THREE.Vector3(0, 1, 0);
+        for (const [, arr] of chunked(list, (b) => [b.x, b.y])) {
+            const mesh = new THREE.InstancedMesh(geo, mat, arr.length);
+            arr.forEach((b, i) => { q.setFromAxisAngle(ax, b.ang); p.set(b.x, LAND_Y, b.y); m.compose(p, q, sc); mesh.setMatrixAt(i, m); });
+            mesh.frustumCulled = false; scene.add(mesh);
+            culls.push({ mesh, sphere: sphereOf(arr, (b) => [b.x, b.y]), far: 0.35 });
+        }
+    }
+
+    // ---------- Spårvägen: räls och kontaktledningar ----------
+    function buildTrams(scene, map, culls) {
+        const rails = [], poles = [];
+        const box = new THREE.BoxGeometry(1, 1, 1);
+        for (const line of map.trams) {
+            const P = [];
+            for (let k = 0; k + 1 < line.length; k += 2) P.push([line[k], line[k + 1]]);
+            let along = 0;
+            for (let i = 1; i < P.length; i++) {
+                const [ax, ay] = P[i - 1], [bx, by] = P[i], L = Math.hypot(bx - ax, by - ay);
+                if (L < 0.5) continue;
+                const n = Math.ceil(L / 12), ang = Math.atan2(by - ay, bx - ax), nx = -Math.sin(ang), ny = Math.cos(ang);
+                for (let k = 0; k < n; k++) {
+                    const t0 = k / n, t1 = (k + 1) / n, len = L / n;
+                    const mx = ax + (bx - ax) * (t0 + t1) / 2, my = ay + (by - ay) * (t0 + t1) / 2;
+                    for (const o of [-0.72, 0.72]) rails.push({ geo: box, color: '#8a8780', matrix: U.m4(mx + nx * o, LAND_Y + 0.1, my + ny * o, 0, -ang, 0, len + 0.05, 0.06, 0.1) });
+                    rails.push({ geo: box, color: '#2a2c2e', matrix: U.m4(mx, LAND_Y + 6.2, my, 0, -ang, 0, len + 0.05, 0.035, 0.035) });   // kontaktledningen
+                    along += len;
+                    if (along > 32) {                                                                                                   // stolpe med utliggare
+                        along = 0;
+                        const px = mx + nx * 4.2, py = my + ny * 4.2;
+                        poles.push({ x: px, y: py });
+                        rails.push({ geo: box, color: '#4a4e52', matrix: U.m4(mx + nx * 2.1, LAND_Y + 6.45, my + ny * 2.1, 0, -ang + Math.PI / 2, 0, 4.3, 0.08, 0.08) });
+                    }
+                }
+            }
+        }
+        const cyl = new THREE.CylinderGeometry(0.11, 0.15, 7, 6); cyl.translate(0, 3.5, 0);
+        for (const p of poles) rails.push({ geo: cyl, color: '#4a4e52', matrix: U.m4(p.x, LAND_Y, p.y, 0, 0, 0, 1, 1, 1) });
+        const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+        // en mesh per område, så att det som inte syns hoppas över
+        const groups = new Map();
+        for (const r of rails) {
+            const e = r.matrix.elements, k = Math.floor(e[12] / 500) + ',' + Math.floor(e[14] / 500);
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(r);
+        }
+        for (const [, arr] of groups) {
+            const mesh = new THREE.Mesh(U.mergeColored(arr), mat);
+            mesh.frustumCulled = false; scene.add(mesh);
+            culls.push({ mesh, sphere: sphereOf(arr, (r) => [r.matrix.elements[12], r.matrix.elements[14]]), far: 0.8 });
+        }
+    }
+
     // ---------- Riktiga hus från fotavtryck ----------
     function buildFootprints(scene, foot, culls) {
         const mat = MT.Shaders.footprint();
@@ -654,22 +730,25 @@
         }
         let skipped = 0;
         for (const [, arr] of groups) {
-            const pos = [], nor = [], aCol = [], aRoof = [], aInfo = [], aU = [], aC = [], idx = [];
+            const pos = [], nor = [], aCol = [], aRoof = [], aInfo = [], aU = [], aC = [], aWin = [], idx = [];
             for (const b of arr) {
                 const h = b.h, base = LAND_Y, seed = (seedN++ * 0.6180339) % 1, hs = Math.floor(seed * 9973);
                 const pal = PAL[b.kind] || PAL[0];
                 // färg avläst från gatubilderna om huset finns på bild, annars ur stadens palett
-                if (b.photo) c.set(b.photo);
+                if (b.photo && b.photo.c) c.set(b.photo.c);
                 else { c.set(pal[hs % pal.length]); c.offsetHSL(0, (seed - 0.5) * 0.06, ((seed * 7) % 1 - 0.5) * 0.06); }
                 r.set(b.kind === 1 ? '#3b3f45' : ROOF[hs % ROOF.length]);
-                const style = b.kind === 1 ? (h > 14 ? 1 : 0) : b.kind === 3 ? 3 : b.kind === 4 ? 2 : (hs % 4 === 0 ? 2 : 0);
+                let style = b.kind === 1 ? (h > 14 ? 1 : 0) : b.kind === 3 ? 3 : b.kind === 4 ? 2 : (hs % 4 === 0 ? 2 : 0);
+                // bilderna visar om bottenvåningen har butiksfönster
+                if (b.photo && b.kind !== 3 && b.kind !== 4 && style !== 1) style = b.photo.s ? 0 : 2;
+                const win = b.photo && b.photo.w ? b.photo.w : [0, 0, 0, 0];
                 const P = b.pts;
                 let A = 0;
                 for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
                 const sgn = A > 0 ? 1 : -1;
                 const push = (x, y, z, n, u) => {
                     pos.push(x, y, z); nor.push(n[0], n[1], n[2]);
-                    aCol.push(c.r, c.g, c.b); aRoof.push(r.r, r.g, r.b); aInfo.push(seed, base, h, style); aU.push(u); aC.push(b.cx, b.cy);
+                    aCol.push(c.r, c.g, c.b); aRoof.push(r.r, r.g, r.b); aInfo.push(seed, base, h, style); aU.push(u); aC.push(b.cx, b.cy); aWin.push(win[0], win[1], win[2], win[3]);
                     return pos.length / 3 - 1;
                 };
                 // väggar
@@ -709,6 +788,7 @@
             g.setAttribute('aInfo', new THREE.Float32BufferAttribute(aInfo, 4));
             g.setAttribute('aU', new THREE.Float32BufferAttribute(aU, 1));
             g.setAttribute('aC', new THREE.Float32BufferAttribute(aC, 2));
+            g.setAttribute('aWin', new THREE.Float32BufferAttribute(aWin, 4));
             g.setIndex(pos.length / 3 > 65000 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : idx);
             g.computeBoundingSphere();
             const mesh = new THREE.Mesh(g, mat);
@@ -779,7 +859,9 @@
             scene.add(W.roads);
             const br = buildBridges(map, grid);
             if (br) scene.add(br);
-            W.lights = buildStreetlights(scene, map, graph, W.culls);
+            W.lights = buildStreetlights(scene, map, graph, W.culls, grid);
+            if (map.benches) buildBenches(scene, map, grid, W.culls);
+            if (map.trams) buildTrams(scene, map, W.culls);
 
             progress('Murar upp ' + grid.buildings.length.toLocaleString('sv-SE') + ' hus…'); await U.nextFrame();
             const lmBoxes = MT.Landmarks.boxes(map);

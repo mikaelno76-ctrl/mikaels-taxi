@@ -148,18 +148,36 @@
             };
 
             // Närmaste punkt på någon väg
+            // närmaste gata: vägbitarna sorteras i 100 m-rutor så att sökningen går fort även i en stor stad
+            const SEGC = 100, segBuckets = new Map();
+            map.roads.forEach((r) => {
+                for (let s = 1; s < r.pts.length; s++) {
+                    const [ax, ay] = r.pts[s - 1], [bx, by] = r.pts[s];
+                    const i0 = Math.floor(Math.min(ax, bx) / SEGC), i1 = Math.floor(Math.max(ax, bx) / SEGC);
+                    const j0 = Math.floor(Math.min(ay, by) / SEGC), j1 = Math.floor(Math.max(ay, by) / SEGC);
+                    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+                        const k = i + ',' + j;
+                        if (!segBuckets.has(k)) segBuckets.set(k, []);
+                        segBuckets.get(k).push([r, ax, ay, bx, by]);
+                    }
+                }
+            });
             const nearestRoad = (x, y) => {
                 let best = null;
-                map.roads.forEach((r) => {
-                    for (let s = 1; s < r.pts.length; s++) {
-                        const [ax, ay] = r.pts[s - 1], [bx, by] = r.pts[s];
-                        const q = U.segDist(x, y, ax, ay, bx, by);
-                        if (!best || q.d < best.d) {
-                            const L = Math.hypot(bx - ax, by - ay) || 1;
-                            best = { d: q.d, x: q.x, y: q.y, dx: (bx - ax) / L, dy: (by - ay) / L, w: r.w, road: r };
+                const ci = Math.floor(x / SEGC), cj = Math.floor(y / SEGC);
+                for (let ring = 0; ring < 60; ring++) {
+                    for (let i = ci - ring; i <= ci + ring; i++) for (let j = cj - ring; j <= cj + ring; j++) {
+                        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring) continue;
+                        for (const [r, ax, ay, bx, by] of segBuckets.get(i + ',' + j) || []) {
+                            const q = U.segDist(x, y, ax, ay, bx, by);
+                            if (!best || q.d < best.d) {
+                                const L = Math.hypot(bx - ax, by - ay) || 1;
+                                best = { d: q.d, x: q.x, y: q.y, dx: (bx - ax) / L, dy: (by - ay) / L, w: r.w, road: r };
+                            }
                         }
                     }
-                });
+                    if (best && best.d < ring * SEGC) break;
+                }
                 return best;
             };
 
