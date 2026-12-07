@@ -95,6 +95,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
     private long cameraReadyAt;
     private float[] rotation;
     private long sensorTime;
+    private float pressure = Float.NaN;   // lufttryck i hPa från barometern
+    private long pressureTime;
     private String headingSource = "kompass";
 
     private boolean running;
@@ -191,6 +193,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         sm.unregisterListener(this);
         Sensor sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (sensor != null) sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI);
+        Sensor baro = sm.getDefaultSensor(Sensor.TYPE_PRESSURE);
+        if (baro != null) sm.registerListener(this, baro, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
     private void loadCamera() {
@@ -438,6 +442,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         lastShotAt = SystemClock.elapsedRealtime();
         final long time = System.currentTimeMillis();
         final Double tilt = pitch();
+        final boolean baroFresh = !Float.isNaN(pressure) && SystemClock.elapsedRealtime() - pressureTime < 10000;
+        final Float hpa = baroFresh ? Float.valueOf(pressure) : null;
         final long token = generation;
         final String name = "taxi_" + time + ".jpg";
         final File tmp = new File(getCacheDir(), name);
@@ -460,7 +466,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                     public void onImageSaved(ImageCapture.OutputFileResults result) {
                         try {
                             if (token != generation) return;
-                            writeExif(tmp, l, dir, source, time, tilt);
+                            writeExif(tmp, l, dir, source, time, tilt, hpa);
                             publish(tmp, name);
                             lastShot = l;
                             count++;
@@ -476,7 +482,24 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 });
     }
 
-    private void writeExif(File file, Location l, double dir, String source, long time, Double tilt) throws IOException {
+    /**
+     * Höjd från satellitpositioneringen. Telefonen blandar själv GPS, Galileo, GLONASS och BeiDou.
+     * hojd_gps_m är höjd över WGS84-ellipsoiden (ligger ca 25 m över havsnivån i Sverige),
+     * hojd_hav_m är höjd över havet (Android 14+), hojd_noggrannhet_m är uppskattat fel i höjd.
+     */
+    private String altitudeFields(Location l) {
+        StringBuilder sb = new StringBuilder();
+        if (l.hasAltitude()) sb.append(String.format(Locale.US, ";hojd_gps_m=%.1f", l.getAltitude()));
+        if (Build.VERSION.SDK_INT >= 34 && l.hasMslAltitude()) {
+            sb.append(String.format(Locale.US, ";hojd_hav_m=%.1f", l.getMslAltitudeMeters()));
+        }
+        if (l.hasVerticalAccuracy()) {
+            sb.append(String.format(Locale.US, ";hojd_noggrannhet_m=%.1f", l.getVerticalAccuracyMeters()));
+        }
+        return sb.toString();
+    }
+
+    private void writeExif(File file, Location l, double dir, String source, long time, Double tilt, Float hpa) throws IOException {
         ExifInterface ex = new ExifInterface(file.getAbsolutePath());
         ex.setGpsInfo(l);
         ex.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, "T");
@@ -488,7 +511,9 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh
                 + String.format(Locale.US, ";lat=%.6f;lon=%.6f;riktning_grader=%.1f",
                         l.getLatitude(), l.getLongitude(), dir)
-                + (tilt != null ? String.format(Locale.US, ";lutning_grader=%.1f", tilt) : ""));
+                + (tilt != null ? String.format(Locale.US, ";lutning_grader=%.1f", tilt) : "")
+                + altitudeFields(l)
+                + (hpa != null ? String.format(Locale.US, ";tryck_hpa=%.2f", hpa) : ""));
         ex.saveAttributes();
     }
 
@@ -564,6 +589,11 @@ public class CaptureService extends LifecycleService implements SensorEventListe
 
     @Override
     public void onSensorChanged(SensorEvent e) {
+        if (e.sensor.getType() == Sensor.TYPE_PRESSURE) {
+            pressure = e.values[0];
+            pressureTime = SystemClock.elapsedRealtime();
+            return;
+        }
         rotation = e.values.clone();
         sensorTime = SystemClock.elapsedRealtime();
     }

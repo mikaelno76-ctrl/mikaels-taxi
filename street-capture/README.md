@@ -15,7 +15,7 @@ https://github.com/mikaelno76-ctrl/mikaels-taxi/releases/download/street-capture
 - En bild var N:e meter. Står bilen still tas inga bilder; efter en minut stillastående vilar kameran (batteri och värme).
 - Riktning: bilens färdriktning från GPS över ca 11 km/h, kompassen som reserv vid låg fart (kompassen störs av bilens metall).
 - GPS sämre än 30 m hoppas över.
-- JPEG ca 1280x720, kvalitet 75. EXIF: GPS-position, riktning mot sann nord, och i kommentaren utc_ms, riktningskälla (gps/kompass), noggrannhet, fart samt lat, lon, riktning_grader och lutning_grader (kamerans vinkel mot horisonten: plus = uppåt, minus = nedåt) (Android tömmer EXIF-platsfälten när en bild delas till en annan app, men kommentaren följer med).
+- JPEG ca 1280x720, kvalitet 75. EXIF: GPS-position, riktning mot sann nord, och i kommentaren utc_ms, riktningskälla (gps/kompass), noggrannhet, fart samt lat, lon, riktning_grader och lutning_grader (kamerans vinkel mot horisonten: plus = uppåt, minus = nedåt), hojd_gps_m (över ellipsoiden), hojd_hav_m (över havet, Android 14+), hojd_noggrannhet_m och tryck_hpa (barometer, för att skilja viadukt från väg under) (Android tömmer EXIF-platsfälten när en bild delas till en annan app, men kommentaren följer med).
 - Android 10+: Bilder/TaxiStreetCapture. Android 8–9: appens egen bildmapp (Android/data/se.mikaels.taxi.capture/files/Pictures).
 - Fungerar från Android 8.
 
