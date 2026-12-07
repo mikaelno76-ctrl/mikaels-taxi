@@ -27,6 +27,12 @@
                 if (bIdx[k] < 0 || roofMax(list[bIdx[k]]) < roofMax(b)) bIdx[k] = n;
             }
         });
+        // Riktiga hus (fotavtryck): rutorna vet redan vilket hus de tillhör
+        if (grid.foot && grid.footIdx) {
+            const base = list.length;
+            for (const f of grid.foot) list.push({ x: f.x, y: f.y, w: f.w, d: f.d, h: f.h, pitched: 0 });
+            for (let k = 0; k < N; k++) { const n = grid.footIdx[k]; if (n >= 0 && bIdx[k] < 0) bIdx[k] = base + n; }
+        }
         // Landmärken: delar utan lådor (torn, spiror, gårdar) får en egen höjd.
         // Har landmärket lådor är resten en låg gård (staket), annars en hög pelare.
         for (const L of map.landmarks) {
