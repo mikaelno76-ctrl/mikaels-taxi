@@ -668,6 +668,78 @@
     }
 
     // ---------- Spårvägen: räls och kontaktledningar ----------
+    // Trafikljus, övergångsställen och vägmärken från gatubilderna (tools/bildbeskrivningar.py)
+    function buildStreetDetails(scene, map, grid, culls) {
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), ax = new THREE.Vector3(0, 1, 0);
+        const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+        const place = (geo, list, far, y) => {
+            for (const [, arr] of chunked(list, (o) => [o.x, o.y])) {
+                const mesh = new THREE.InstancedMesh(geo, mat, arr.length);
+                arr.forEach((o, i) => { q.setFromAxisAngle(ax, o.ang); p.set(o.x, y, o.y); m.compose(p, q, sc); mesh.setMatrixAt(i, m); });
+                mesh.frustumCulled = false; scene.add(mesh);
+                culls.push({ mesh, sphere: sphereOf(arr, (o) => [o.x, o.y]), far });
+            }
+        };
+        // trafikljus: grå stolpe med svart låda och tre lampor mot gatan
+        if (map.signals && map.signals.length) {
+            const pole = new THREE.CylinderGeometry(0.07, 0.09, 3.4, 6); pole.translate(0, 1.7, 0);
+            const box = new THREE.BoxGeometry(0.34, 0.95, 0.26); box.translate(0, 3.1, 0.12);
+            const lamp = (y, c) => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.05, 8); g.rotateX(Math.PI / 2); g.translate(0, y, 0.27); return { geo: g, color: c }; };
+            const veh = U.mergeColored([{ geo: pole, color: '#5b6066' }, { geo: box, color: '#1d1f22' }, lamp(3.4, '#d23a2a'), lamp(3.1, '#e0a020'), lamp(2.8, '#2fa84f')]);
+            const pbox = new THREE.BoxGeometry(0.3, 0.65, 0.24); pbox.translate(0, 2.55, 0.12);
+            const pole2 = new THREE.CylinderGeometry(0.07, 0.09, 2.9, 6); pole2.translate(0, 1.45, 0);
+            const ped = U.mergeColored([{ geo: pole2, color: '#e2b51c' }, { geo: pbox, color: '#1d1f22' }, lamp(2.7, '#d23a2a'), lamp(2.4, '#2fa84f')]);
+            const L = map.signals.map((s) => ({ x: s[0], y: s[1], ang: s[2], ped: s[3] }));
+            place(veh, L.filter((o) => !o.ped), 0.3, LAND_Y);
+            place(ped, L.filter((o) => o.ped), 0.3, LAND_Y);
+        }
+        // övergångsställen: vita ränder tvärs över gatan
+        if (map.crossings && map.crossings.length) {
+            const parts = [];
+            for (let k = -3; k <= 3; k++) { const g = new THREE.BoxGeometry(0.5, 0.02, 3.0); g.translate(k * 1.0, 0, 0); parts.push({ geo: g, color: '#eceae4' }); }
+            const zebra = U.mergeColored(parts);
+            const L = [];
+            for (const c of map.crossings) {
+                // ränderna går längs gatan; täck hela bredden med flera block
+                const n = Math.max(1, Math.round(c[3] / 7));
+                const tx = Math.sin(c[2]), ty = Math.cos(c[2]);
+                for (let k = 0; k < n; k++) {
+                    const o = (k - (n - 1) / 2) * 7;
+                    L.push({ x: c[0] - ty * o, y: c[1] + tx * o, ang: c[2] });
+                }
+            }
+            place(zebra, L, 0.3, ROAD_Y + 0.02);
+        }
+        // vägmärken: stolpe med skylt; form och färg efter sort
+        if (map.signs && map.signs.length) {
+            const pole = new THREE.CylinderGeometry(0.04, 0.05, 2.6, 5); pole.translate(0, 1.3, 0);
+            const disc = (face, ring) => {
+                const a = new THREE.CylinderGeometry(0.32, 0.32, 0.04, 14); a.rotateX(Math.PI / 2); a.translate(0, 2.45, 0);
+                const b = new THREE.CylinderGeometry(0.24, 0.24, 0.05, 14); b.rotateX(Math.PI / 2); b.translate(0, 2.45, 0.01);
+                return U.mergeColored([{ geo: pole, color: '#9aa0a6' }, { geo: a, color: ring }, { geo: b, color: face }]);
+            };
+            const tri = (down) => {
+                const t = new THREE.CylinderGeometry(0.42, 0.42, 0.04, 3); t.rotateX(Math.PI / 2); if (down) t.rotateZ(Math.PI); t.translate(0, 2.4, 0);
+                const i = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 3); i.rotateX(Math.PI / 2); if (down) i.rotateZ(Math.PI); i.translate(0, 2.4, 0.01);
+                return U.mergeColored([{ geo: pole, color: '#9aa0a6' }, { geo: t, color: '#c8282a' }, { geo: i, color: '#f2c81a' }]);
+            };
+            const square = (face) => {
+                const b = new THREE.BoxGeometry(0.6, 0.6, 0.04); b.translate(0, 2.4, 0);
+                return U.mergeColored([{ geo: pole, color: '#9aa0a6' }, { geo: b, color: face }]);
+            };
+            const GEO = [disc('#1f5aa8', '#1f5aa8'), disc('#f4f1ea', '#c8282a'), tri(true), square('#1f5aa8'), square('#1f5aa8'), disc('#1f5aa8', '#c8282a'), disc('#1f5aa8', '#1f5aa8')];
+            const by = GEO.map(() => []);
+            for (const s of map.signs) {
+                const ty = grid.typeAt(s[0], s[1]);
+                if (ty === MT.T.WATER || ty === MT.T.BUILDING) continue;
+                const n = grid.nearestRoad(s[0], s[1]);
+                const ang = n ? Math.atan2(n.x - s[0], n.y - s[1]) : 0;
+                by[s[2] || 0].push({ x: s[0], y: s[1], ang });
+            }
+            by.forEach((L, k) => { if (L.length) place(GEO[k], L, 0.25, LAND_Y); });
+        }
+    }
+
     function buildTrams(scene, map, culls) {
         const rails = [], poles = [];
         const box = new THREE.BoxGeometry(1, 1, 1);
@@ -737,7 +809,7 @@
                 // färg avläst från gatubilderna om huset finns på bild, annars ur stadens palett
                 if (b.photo && b.photo.c) c.set(b.photo.c);
                 else { c.set(pal[hs % pal.length]); c.offsetHSL(0, (seed - 0.5) * 0.06, ((seed * 7) % 1 - 0.5) * 0.06); }
-                r.set(b.kind === 1 ? '#3b3f45' : ROOF[hs % ROOF.length]);
+                r.set(b.photo && b.photo.r ? b.photo.r : b.kind === 1 ? '#3b3f45' : ROOF[hs % ROOF.length]);
                 let style = b.kind === 1 ? (h > 14 ? 1 : 0) : b.kind === 3 ? 3 : b.kind === 4 ? 2 : (hs % 4 === 0 ? 2 : 0);
                 // bilderna visar om bottenvåningen har butiksfönster
                 if (b.photo && b.kind !== 3 && b.kind !== 4 && style !== 1) style = b.photo.s ? 0 : 2;
@@ -862,11 +934,18 @@
             W.lights = buildStreetlights(scene, map, graph, W.culls, grid);
             if (map.benches) buildBenches(scene, map, grid, W.culls);
             if (map.trams) buildTrams(scene, map, W.culls);
+            if (map.signals || map.crossings || map.signs) buildStreetDetails(scene, map, grid, W.culls);
 
             progress('Murar upp ' + grid.buildings.length.toLocaleString('sv-SE') + ' hus…'); await U.nextFrame();
             const lmBoxes = MT.Landmarks.boxes(map);
             const extraB = [], extraT = [];
             outskirts(map, ext, map.lakes, extraB, extraT);
+            // träd som syns på gatubilderna
+            if (map.photoTrees) for (const t of map.photoTrees) {
+                const ty = grid.typeAt(t[0], t[1]);
+                if (ty === MT.T.WATER || ty === MT.T.ROAD || ty === MT.T.BUILDING) continue;
+                extraT.push({ x: t[0], y: t[1], s: Math.max(0.6, Math.min(1.8, t[3] / 9)), kind: t[2] });
+            }
             buildBuildings(scene, grid.buildings.concat(lmBoxes, extraB), W.culls);
             if (grid.foot && grid.foot.length) buildFootprints(scene, grid.foot, W.culls);
 

@@ -10,6 +10,22 @@
 MT.CITIES = MT.CITIES || {};
 (function () {
 const DATA = MT.STHLM_DATA;
+// Husen som Claude Sonnet har beskrivit från gatubilderna (tools/bildbeskrivningar.py):
+// våningar ger höjden, och färg, fönsterrytm, butiker och takfärg går före stadens påhittade.
+const PHOTO = MT.STHLM_PHOTO || { fac: {} };
+const FACADES = Object.assign({}, MT.STHLM_FACADES || {});
+for (const k in PHOTO.fac) {
+    const e = PHOTO.fac[k], old = FACADES[k] || {};
+    FACADES[k] = { c: e.c || old.c, w: e.w || old.w, s: e.s !== undefined ? e.s : old.s, r: e.r, m: e.m };
+}
+const FOOT = DATA.foot.map((f, i) => {
+    const e = PHOTO.fac[i];
+    if (!e) return f;
+    let h = f[0];
+    if (e.f) h = e.f * 3.2 + 0.6;                       // exakt antal våningar
+    else if (e.fm && e.fm * 3.2 > h) h = e.fm * 3.2 + 0.6; // minst så här många
+    return h === f[0] ? f : [Math.round(h * 10) / 10].concat(f.slice(1));
+});
 const POI = DATA.poi;
 const PARKKIND = { p: {}, f: { field: true }, w: { forest: true } };
 MT.CITIES.stockholm = {
@@ -148,8 +164,9 @@ MT.CITIES.stockholm = {
         land: [{ name: 'Stockholm', pts: [[0, 0], [DATA.W, 0], [DATA.W, DATA.H], [0, DATA.H]] }],
         lakes: [],
         waterMask: DATA.mask,           // allt vatten: Mälaren, Riddarfjärden, Saltsjön, Hammarby sjö…
-        footprints: DATA.foot,          // de riktiga husen: [höjd, sort, x1, y1, x2, y2, …]
-        facades: MT.STHLM_FACADES || {}, // fasader från Mickes gatubilder (tools/facades.py)
+        footprints: FOOT,               // de riktiga husen: [höjd, sort, x1, y1, x2, y2, …]
+        facades: FACADES,               // fasader från Mickes gatubilder (tools/facades.py och tools/bildbeskrivningar.py)
+        photoTrees: PHOTO.trees, signals: PHOTO.signals, crossings: PHOTO.cross, signs: PHOTO.signs,
         lamps: (MT.STHLM_DETAILS || {}).lamps,      // riktiga gatlyktor, bänkar och spårvägar (tools/sthlm_details.py)
         benches: (MT.STHLM_DETAILS || {}).benches,
         trams: (MT.STHLM_DETAILS || {}).trams,
