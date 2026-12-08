@@ -157,6 +157,11 @@ for g in groups:
         if 'tegel' in t or 'rött' in t or 'röd' in t: roofc = '#8e3f2f'; break
         if 'svart' in t or 'mörk' in t or 'betong' in t: roofc = '#33363b'; break
     if roofc: e['r'] = roofc
+    # sadeltak på småhus: nock längs gatan om inte bilden visar att gaveln vetter mot gatan
+    tk = ' '.join(((h.get('takform') or '') + ' ' + (h.get('tak_riktning') or '')).lower() for h in hs)
+    if floors <= 3 and wm <= 22 and 'platt' not in tk:
+        e['g'] = 1 if 'tvärs' in tk else 0
+        e['k'] = 1 if (len(e['pts']) and int(abs(fx * 7 + fy * 13)) % 3 != 0) else 0    # skorsten på två av tre
     houses.append(e)
 
 tree = merge(objs['tree'], 4.0); sig = merge(objs['signal'], 6.0); cross = merge(objs['cross'], 8.0); sign = merge(objs['sign'], 4.0)

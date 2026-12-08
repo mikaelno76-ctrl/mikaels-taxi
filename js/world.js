@@ -667,6 +667,91 @@
         }
     }
 
+
+    // ---------- Tomtdetaljer vid husen som bara finns på gatubilderna ----------
+    // staket och häckar mot gatan, brevlådor, flaggstänger och uthus
+    function buildYards(scene, map, grid, culls) {
+        const rng = U.rng(70213);
+        const items = new Map();          // nyckel: kluster + färg → lista med instanser
+        const geos = { box: new THREE.BoxGeometry(1, 1, 1) };
+        geos.box.translate(0, 0.5, 0);
+        const add = (kind, color, x, z, ang, sx, sy, sz, y0 = 0) => {
+            const k = kind + '|' + color + '|' + Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
+            if (!items.has(k)) items.set(k, { kind, color, list: [] });
+            items.get(k).list.push({ x, z, ang, sx, sy, sz, y0 });
+        };
+        const FENCE = ['#efe9df', '#efe9df', '#8a5a3a', '#7a2f24', '#d9c9a0'];
+        const HEDGE = '#4d6a3e';
+        const BOXC = ['#8e2b1f', '#a33a2a', '#efe9df', '#7a5a3a'];
+        const okAt = (x, z) => { const t = grid.typeAt(x, z); return t !== MT.T.ROAD && t !== MT.T.WATER && t !== MT.T.BUILDING; };
+        for (const o of map.photoHouses) {
+            const P = o.pts;
+            const tx = P[1][0] - P[0][0], tz = P[1][1] - P[0][1], W = Math.hypot(tx, tz);
+            const nx0 = P[3][0] - P[0][0], nz0 = P[3][1] - P[0][1], D = Math.hypot(nx0, nz0);
+            if (W < 3 || D < 3) continue;
+            const ux = tx / W, uz = tz / W, nx = nx0 / D, nz = nz0 / D;      // u längs gatan, n bort från gatan
+            const ang = Math.atan2(ux, uz) - Math.PI / 2;                      // BoxGeometry-längd (x) längs u
+            const front = 2.4, r = rng();
+            // staket eller häck längs fronten, med en lucka för grinden
+            const style = r < 0.5 ? 'fence' : r < 0.75 ? 'hedge' : 'none';
+            if (style !== 'none') {
+                const gate = 0.25 + rng() * 0.5;
+                const segs = Math.max(2, Math.round(W / 1.2));
+                const col = style === 'hedge' ? HEDGE : FENCE[(rng() * FENCE.length) | 0];
+                for (let k = 0; k < segs; k++) {
+                    const f = (k + 0.5) / segs;
+                    if (Math.abs(f - gate) < 0.6 / W + 0.02) continue;
+                    const cx = P[0][0] + ux * W * f - nx * front, cz = P[0][1] + uz * W * f - nz * front;
+                    if (!okAt(cx, cz)) continue;
+                    if (style === 'hedge') add('box', col, cx, cz, ang, W / segs, 0.95, 0.7);
+                    else add('box', col, cx, cz, ang, W / segs * 0.8, 0.95, 0.06);
+                }
+                // stolpar i hörnen
+                if (style === 'fence') for (const f of [0, 1]) {
+                    const cx = P[0][0] + ux * W * f - nx * front, cz = P[0][1] + uz * W * f - nz * front;
+                    if (okAt(cx, cz)) add('box', col, cx, cz, ang, 0.14, 1.1, 0.14);
+                }
+                // brevlåda vid grinden
+                if (rng() < 0.6) {
+                    const gx = P[0][0] + ux * W * gate - nx * (front + 0.5) + ux * 0.9, gz = P[0][1] + uz * W * gate - nz * (front + 0.5) + uz * 0.9;
+                    if (okAt(gx, gz)) {
+                        add('box', '#5b4636', gx, gz, ang, 0.06, 1.0, 0.06);
+                        add('box', BOXC[(rng() * BOXC.length) | 0], gx, gz, ang, 0.34, 0.26, 0.2, 1.0);
+                    }
+                }
+            }
+            // flaggstång
+            if (rng() < 0.18) {
+                const fx = P[0][0] - nx * (front - 0.6) + ux * 1.2, fz = P[0][1] - nz * (front - 0.6) + uz * 1.2;
+                if (okAt(fx, fz)) {
+                    add('box', '#f2f2ee', fx, fz, 0, 0.07, 7, 0.07);
+                    add('box', '#1f6fb8', fx + 0.5, fz, 0, 0.9, 0.55, 0.03, 6.4);
+                    add('box', '#f2c21b', fx + 0.5, fz, 0, 0.9, 0.12, 0.035, 6.62);
+                }
+            }
+            // uthus eller garage bakom huset
+            if (rng() < 0.4) {
+                const sw = 3.0 + rng() * 2, sd = 2.6 + rng() * 1.2, off = D + sd / 2 + 1.2;
+                const side = rng() < 0.5 ? -1 : 1;
+                const sx_ = P[0][0] + ux * (W / 2 + side * (W / 2 + sw / 2 + 1.0)) + nx * (D * 0.5), sz_ = P[0][1] + uz * (W / 2 + side * (W / 2 + sw / 2 + 1.0)) + nz * (D * 0.5);
+                if (okAt(sx_, sz_) && okAt(sx_ + ux * sw / 2, sz_ + uz * sw / 2) && okAt(sx_ - ux * sw / 2, sz_ - uz * sw / 2)) {
+                    const col = ['#8e2b1f', '#7a2f24', '#b9a47a', '#6b6f73', '#efe9df'][(rng() * 5) | 0];
+                    add('box', col, sx_, sz_, ang, sw, 2.3, sd);
+                    add('box', '#34373b', sx_, sz_, ang, sw + 0.5, 0.22, sd + 0.5, 2.3);
+                }
+            }
+        }
+        const mats = {};
+        for (const { kind, color, list } of items.values()) {
+            mats[color] = mats[color] || new THREE.MeshLambertMaterial({ color });
+            const mesh = new THREE.InstancedMesh(geos[kind], mats[color], list.length);
+            const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), ax = new THREE.Vector3(0, 1, 0);
+            list.forEach((o, i) => { q.setFromAxisAngle(ax, o.ang); p.set(o.x, LAND_Y + o.y0, o.z); sc.set(o.sx, o.sy, o.sz); m.compose(p, q, sc); mesh.setMatrixAt(i, m); });
+            mesh.frustumCulled = false; scene.add(mesh);
+            culls.push({ mesh, sphere: sphereOf(list, (o) => [o.x, o.z]), far: 0.3 });
+        }
+    }
+
     // ---------- Spårvägen: räls och kontaktledningar ----------
     // Trafikljus, övergångsställen och vägmärken från gatubilderna (tools/bildbeskrivningar.py)
     function buildStreetDetails(scene, map, grid, culls) {
@@ -840,6 +925,64 @@
                     u += L;
                 }
                 // tak
+                if (b.photo && b.photo.g !== undefined && P.length === 4) {
+                    // sadeltak på hus som bara finns på gatubilderna: nock längs (g = 0) eller tvärs (g = 1) husets långsida
+                    const e0 = P[0], e1 = P[1], e2 = P[2], e3 = P[3];
+                    const mid = (a, c) => [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+                    const along = b.photo.g === 0;
+                    const R0 = along ? mid(e0, e3) : mid(e0, e1), R1 = along ? mid(e1, e2) : mid(e3, e2);
+                    const span = along ? Math.hypot(e3[0] - e0[0], e3[1] - e0[1]) : Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+                    const rise = Math.max(1.4, Math.min(4.2, span * 0.4));
+                    const top = base + h + rise, eave = base + h;
+                    const tri = (a, bq, cq, n) => {
+                        const ux = pos[bq * 3] - pos[a * 3], uy = pos[bq * 3 + 1] - pos[a * 3 + 1], uz = pos[bq * 3 + 2] - pos[a * 3 + 2];
+                        const vx = pos[cq * 3] - pos[a * 3], vy = pos[cq * 3 + 1] - pos[a * 3 + 1], vz = pos[cq * 3 + 2] - pos[a * 3 + 2];
+                        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                        if (nx * n[0] + ny * n[1] + nz * n[2] > 0) idx.push(a, bq, cq); else idx.push(a, cq, bq);
+                    };
+                    const slope = (A, B, C, D) => {            // fyrhörning A,B (takfot) och C,D (nock)
+                        const rx = (C[0] + D[0]) / 2 - (A[0] + B[0]) / 2, rz = (C[1] + D[1]) / 2 - (A[1] + B[1]) / 2;
+                        // normalen pekar uppåt och bort från nocken
+                        const out = [-(rx), 0, -(rz)];
+                        const hl = Math.hypot(rx, rz) || 1;
+                        const nn = [out[0] / hl * rise, Math.hypot(rx, rz), out[2] / hl * rise];
+                        const nl = Math.hypot(nn[0], nn[1], nn[2]) || 1; const nrm = [nn[0] / nl, nn[1] / nl, nn[2] / nl];
+                        const a = push(A[0], eave, A[1], nrm, -1.0e6), bb2 = push(B[0], eave, B[1], nrm, -1.0e6);
+                        const c2 = push(C[0], top, C[1], nrm, -1.0e6), d2 = push(D[0], top, D[1], nrm, -1.0e6);
+                        tri(a, bb2, d2, nrm); tri(a, d2, c2, nrm);
+                    };
+                    const gable = (A, B, Rm, outN) => {         // gavelns triangel
+                        const L2 = Math.hypot(B[0] - A[0], B[1] - A[1]);
+                        const a = push(A[0], eave, A[1], outN, u), bb2 = push(B[0], eave, B[1], outN, u + L2), c2 = push(Rm[0], top, Rm[1], outN, u + L2 / 2);
+                        tri(a, bb2, c2, outN);
+                    };
+                    if (along) {   // nocken går e0e3 -> e1e2; takfot på sidorna e0e1 och e3e2
+                        slope(e0, e1, R0, R1); slope(e3, e2, R0, R1);
+                        const dx = e1[0] - e0[0], dz = e1[1] - e0[1], dl = Math.hypot(dx, dz) || 1;
+                        gable(e0, e3, R0, [-dx / dl, 0, -dz / dl]); gable(e1, e2, R1, [dx / dl, 0, dz / dl]);
+                    } else {
+                        slope(e0, e3, R0, R1); slope(e1, e2, R0, R1);
+                        const dx = e3[0] - e0[0], dz = e3[1] - e0[1], dl = Math.hypot(dx, dz) || 1;
+                        gable(e0, e1, R0, [-dx / dl, 0, -dz / dl]); gable(e3, e2, R1, [dx / dl, 0, dz / dl]);
+                    }
+                    // skorsten
+                    if (b.photo.k) {
+                        const cxm = (R0[0] * 0.7 + R1[0] * 0.3), czm = (R0[1] * 0.7 + R1[1] * 0.3), s = 0.38;
+                        const oc = c.clone(), orf = r.clone();
+                        c.set('#8a4a38'); r.set('#3a3d42');
+                        const y0 = top - 0.6, y1 = top + 1.1;
+                        const cor = [[cxm - s, czm - s], [cxm + s, czm - s], [cxm + s, czm + s], [cxm - s, czm + s]];
+                        for (let k = 0; k < 4; k++) {
+                            const A = cor[k], B = cor[(k + 1) % 4], ex = B[0] - A[0], ez = B[1] - A[1], L3 = Math.hypot(ex, ez);
+                            const nrm = [ez / L3, 0, -ex / L3];
+                            const a = push(A[0], y0, A[1], nrm, 0), bb2 = push(B[0], y0, B[1], nrm, L3), c2 = push(B[0], y1, B[1], nrm, L3), d2 = push(A[0], y1, A[1], nrm, 0);
+                            tri(a, bb2, c2, nrm); tri(a, c2, d2, nrm);
+                        }
+                        const a = push(cor[0][0], y1, cor[0][1], [0, 1, 0], -1.0e6), bb2 = push(cor[1][0], y1, cor[1][1], [0, 1, 0], -1.0e6), c2 = push(cor[2][0], y1, cor[2][1], [0, 1, 0], -1.0e6), d2 = push(cor[3][0], y1, cor[3][1], [0, 1, 0], -1.0e6);
+                        tri(a, bb2, c2, [0, 1, 0]); tri(a, c2, d2, [0, 1, 0]);
+                        c.copy(oc); r.copy(orf);
+                    }
+                } else {
                 const contour = P.map((p) => new THREE.Vector2(p[0], p[1]));
                 const tri = THREE.ShapeUtils.triangulateShape(contour, []);
                 const first = pos.length / 3;
@@ -850,6 +993,7 @@
                     const cy = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
                     // normal uppåt: i (x, z) med z = y gäller att negativ kryssprodukt ger +y
                     if (cy < 0) idx.push(first + i0, first + i1, first + i2); else idx.push(first + i0, first + i2, first + i1);
+                }
                 }
             }
             const g = new THREE.BufferGeometry();
@@ -935,6 +1079,7 @@
             if (map.benches) buildBenches(scene, map, grid, W.culls);
             if (map.trams) buildTrams(scene, map, W.culls);
             if (map.signals || map.crossings || map.signs) buildStreetDetails(scene, map, grid, W.culls);
+            if (map.photoHouses && map.photoHouses.length) buildYards(scene, map, grid, W.culls);
 
             progress('Murar upp ' + grid.buildings.length.toLocaleString('sv-SE') + ' hus…'); await U.nextFrame();
             const lmBoxes = MT.Landmarks.boxes(map);
