@@ -15,6 +15,12 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -27,6 +33,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Range;
 import android.util.Size;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -34,6 +41,13 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+import androidx.camera.camera2.interop.Camera2CameraControl;
+import androidx.camera.camera2.interop.Camera2CameraInfo;
+import androidx.camera.camera2.interop.Camera2Interop;
+import androidx.camera.camera2.interop.CaptureRequestOptions;
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
@@ -90,6 +104,25 @@ public class CaptureService extends LifecycleService implements SensorEventListe
     private ProcessCameraProvider provider;
     private ImageCapture camera;
     private Lenses.Lens lens;           // vald lins (vidvinkel som standard)
+    private Camera cam;                 // den bundna kameran, för manuell exponering och fokus
+    private android.util.Size shotSize; // bildstorleken som faktiskt används
+
+    // ---- fartkameraläget ----
+    // Kameran mäter ljuset själv hela tiden (automatisk exponering). Strax före varje bild
+    // räknar vi om samma ljusmängd till en kort slutartid och ett högre ISO-tal, så att husen
+    // inte smetas ut av bilens fart. Efter bilden får automatiken ta över igen.
+    private static final double BLUR_PX = 1.5;        // tillåten utsmetning i bildpunkter
+    private static final double BLUR_DIST_M = 10;     // för ett hus på tio meters avstånd
+    private static final double EV_BOOST = 1.41;      // en halv bländare ljusare: husen före himlen
+    private static final int ISO_CAP = 3200;          // över det blir bruset för grovt
+    private static final float FOCUS_DIOPTERS = 0.1f; // fast fokus på ungefär tio meter
+    private boolean sharp;              // fartkameraläget påslaget och kameran klarar det
+    private boolean afCapable;          // linsen kan ställa skärpa (annars är den fast)
+    private Range<Integer> isoRange;
+    private Range<Long> expRange;
+    private volatile long aeExp;        // kamerans egen mätning: exponeringstid i nanosekunder
+    private volatile int aeIso;         // och ISO-tal
+    private String shotInfo = "";       // exponeringen som användes, till kommentaren
 
     private Location fix;
     private Location lastShot;
@@ -361,6 +394,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         capture(new Location(fix), dir, headingSource);
     }
 
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
     private boolean bindCamera() {
         if (provider == null) return false;
         try {
@@ -371,27 +405,114 @@ public class CaptureService extends LifecycleService implements SensorEventListe
             android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
             lens = Lenses.chosen(provider, prefs);
             CameraSelector sel = Lenses.selector(provider, lens);
+            shotSize = Lenses.size(prefs);
             ResolutionSelector rs = new ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                    .setResolutionStrategy(new ResolutionStrategy(Lenses.size(prefs),
+                    .setResolutionStrategy(new ResolutionStrategy(shotSize,
                             ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
                     .build();
-            ImageCapture ic = new ImageCapture.Builder()
+            ImageCapture.Builder b = new ImageCapture.Builder()
                     .setResolutionSelector(rs)
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setJpegQuality(75)
-                    .build();
+                    .setJpegQuality(92);             // 75 suddade bort fina detaljer som fönsterspröjsar
+            aeExp = 0;
+            aeIso = 0;
+            // Läs kamerans egen ljusmätning från varje bildruta den tar i bakgrunden.
+            new Camera2Interop.Extender<>(b).setSessionCaptureCallback(new CameraCaptureSession.CaptureCallback() {
+                @Override
+                public void onCaptureCompleted(@NonNull CameraCaptureSession session, @NonNull CaptureRequest request,
+                                               @NonNull TotalCaptureResult r) {
+                    Integer mode = r.get(CaptureResult.CONTROL_AE_MODE);
+                    if (mode != null && mode == CameraMetadata.CONTROL_AE_MODE_OFF) return;   // vår egen inställning
+                    Long e = r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+                    Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
+                    if (e != null && iso != null && e > 0 && iso > 0) {
+                        aeExp = e;
+                        aeIso = iso;
+                    }
+                }
+            });
+            ImageCapture ic = b.build();
             provider.unbindAll();
-            Camera cam = provider.bindToLifecycle(this, sel, ic);
+            cam = provider.bindToLifecycle(this, sel, ic);
             if (lens != null && lens.zoom < 0.99f) cam.getCameraControl().setZoomRatio(lens.zoom);
+            readAbilities(prefs.getBoolean("sharp", true));
+            applyBase();
             camera = ic;
             cameraReadyAt = SystemClock.elapsedRealtime() + WARMUP_MS;
             return true;
         } catch (Exception e) {
             camera = null;
+            cam = null;
             status = "Kamerafel";
             return false;
         }
+    }
+
+    /** Vad kameran klarar: manuell slutartid och ISO, och om linsen kan ställa skärpa. */
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
+    private void readAbilities(boolean wanted) {
+        sharp = false;
+        afCapable = false;
+        if (!wanted || cam == null) return;
+        try {
+            Camera2CameraInfo info = Camera2CameraInfo.from(cam.getCameraInfo());
+            int[] caps = info.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+            boolean manual = false;
+            if (caps != null) for (int c : caps) if (c == CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) manual = true;
+            isoRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+            expRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
+            sharp = manual && isoRange != null && expRange != null;
+            Float minFocus = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+            afCapable = minFocus != null && minFocus > 0;
+        } catch (Exception e) {
+            sharp = false;
+        }
+    }
+
+    /** Grundläget mellan bilderna: automatisk exponering, men fast fokus långt bort. */
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
+    private CaptureRequestOptions.Builder base() {
+        CaptureRequestOptions.Builder o = new CaptureRequestOptions.Builder();
+        if (sharp && afCapable) {
+            o.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF);
+            o.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, FOCUS_DIOPTERS);
+        }
+        return o;
+    }
+
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
+    private void applyBase() {
+        if (cam == null) return;
+        try {
+            Camera2CameraControl.from(cam.getCameraControl()).setCaptureRequestOptions(base().build());
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Räknar om kamerans egen ljusmätning till en kort slutartid. Ju fortare bilen kör,
+     * desto kortare tid, så att ett hus tio meter bort rör sig högst 1,5 bildpunkter under
+     * exponeringen. Ljuset som fattas tas igen med högre ISO. Returnerar {tid i ns, ISO} eller null.
+     */
+    private long[] shortExposure(Location l) {
+        if (!sharp || aeExp <= 0 || aeIso <= 0 || lens == null || shotSize == null) return null;
+        double v = Math.max(l.hasSpeed() ? l.getSpeed() : 0, 2.0);                // m/s
+        double px = Math.max(shotSize.getWidth(), shotSize.getHeight());
+        double pxPerRad = px / Math.toRadians(lens.fovLandscape);
+        double tMax = BLUR_PX * BLUR_DIST_M / (v * pxPerRad);                      // sekunder
+        tMax = Math.max(1 / 4000.0, Math.min(1 / 125.0, tMax));
+        double light = aeExp / 1e9 * aeIso * EV_BOOST;                             // sekunder × ISO
+        int isoLo = isoRange.getLower(), isoHi = Math.min(isoRange.getUpper(), ISO_CAP);
+        double t = Math.min(tMax, light / isoLo);
+        double iso = light / t;
+        if (iso > isoHi) {                     // mörkt: ISO i taket, då får tiden bli längre
+            iso = isoHi;
+            t = Math.min(light / iso, 1 / 30.0);
+        }
+        iso = Math.max(isoLo, iso);
+        long ns = Math.max(expRange.getLower(), Math.min(expRange.getUpper(), Math.round(t * 1e9)));
+        return new long[]{ns, Math.round(iso)};
     }
 
     private void unbindCamera() {
@@ -400,6 +521,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         } catch (Exception ignored) {
         }
         camera = null;
+        cam = null;
     }
 
     // ------------------------------------------------------------------ riktning
@@ -444,10 +566,38 @@ public class CaptureService extends LifecycleService implements SensorEventListe
 
     // ------------------------------------------------------------------ fotografering
 
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
     private void capture(final Location l, final double dir, final String source) {
-        final ImageCapture cam = camera;
-        if (cam == null) return;
+        if (camera == null) return;
         busy = true;
+        long[] exp = shortExposure(l);
+        if (exp == null || cam == null) {
+            shotInfo = ";skarpa=" + (sharp ? "ingen_matning" : "av");
+            shoot(l, dir, source, false);
+            return;
+        }
+        shotInfo = String.format(Locale.US, ";skarpa=pa;slutartid_ms=%.2f;iso=%d;auto_slutartid_ms=%.2f;auto_iso=%d",
+                exp[0] / 1e6, exp[1], aeExp / 1e6, aeIso);
+        CaptureRequestOptions.Builder o = base()
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exp[0])
+                .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, (int) exp[1])
+                .setCaptureRequestOption(CaptureRequest.SENSOR_FRAME_DURATION, Math.max(exp[0], 33_333_333L));
+        try {
+            Camera2CameraControl.from(cam.getCameraControl()).setCaptureRequestOptions(o.build())
+                    .addListener(() -> shoot(l, dir, source, true), main);
+        } catch (Exception e) {
+            shotInfo = ";skarpa=fel";
+            shoot(l, dir, source, false);
+        }
+    }
+
+    private void shoot(final Location l, final double dir, final String source, final boolean manual) {
+        final ImageCapture cam = camera;
+        if (cam == null) {
+            busy = false;
+            return;
+        }
         lastShotAt = SystemClock.elapsedRealtime();
         final long time = System.currentTimeMillis();
         final Double tilt = pitch();
@@ -464,6 +614,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 new ImageCapture.OnImageSavedCallback() {
                     @Override
                     public void onError(ImageCaptureException e) {
+                        if (manual) applyBase();
                         busy = false;
                         tmp.delete();
                         unbindCamera();           // väcks igen vid nästa sträcka
@@ -473,6 +624,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
 
                     @Override
                     public void onImageSaved(ImageCapture.OutputFileResults result) {
+                        if (manual) applyBase();      // automatiken mäter ljuset igen till nästa bild
                         try {
                             if (token != generation) return;
                             writeExif(tmp, l, dir, source, time, tilt, hpa);
@@ -524,7 +676,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                 + altitudeFields(l)
                 + (hpa != null ? String.format(Locale.US, ";tryck_hpa=%.2f", hpa) : "")
                 + (lens != null ? String.format(Locale.US, ";kamera=%s;zoom=%.2f;synfalt_staende_grader=%.1f;synfalt_liggande_grader=%.1f",
-                        lens.id, lens.zoom, lens.fovPortrait, lens.fovLandscape) : ""));
+                        lens.id, lens.zoom, lens.fovPortrait, lens.fovLandscape) : "")
+                + shotInfo);
         ex.saveAttributes();
     }
 
