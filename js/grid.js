@@ -230,7 +230,7 @@
             }
 
             // 8b. Riktiga hus (fotavtryck från OpenStreetMap) – ersätter de påhittade husen
-            const foot = [], footIdx = map.footprints ? new Int32Array(N).fill(-1) : null;
+            const foot = [], footIdx = (map.footprints || map.photoHouses) ? new Int32Array(N).fill(-1) : null;
             if (map.footprints) {
                 const lms = map.landmarks.map((L) => [L.x - L.w / 2 - 6, L.y - L.d / 2 - 6, L.x + L.w / 2 + 6, L.y + L.d / 2 + 6]);
                 const pads = map.chargers.map((c) => [c.cx, c.cy]);
@@ -245,6 +245,23 @@
                     if (pads.some(([px, py]) => px > x0 - 22 && px < x1 + 22 && py > y0 - 22 && py < y1 + 22 && U.pointInPoly(px, py, pts) || Math.hypot(px - cx, py - cy) < 24)) continue;
                     const n = foot.length;
                     foot.push({ pts, h: f[0], kind: f[1], x: x0, y: y0, w: x1 - x0, d: y1 - y0, cx, cy, src, photo: map.facades && map.facades[src] });
+                    fillPoly(pts, (k) => {
+                        if (type[k] === T.ROAD || type[k] === T.WATER || type[k] === T.LANDMARK) return;
+                        type[k] = T.BUILDING; noBuild[k] = 1; footIdx[k] = n;
+                    });
+                }
+            }
+            // 8c. Hus som bara finns på gatubilderna (orter utan husritningar i kartan): vridna rektanglar
+            if (map.photoHouses) {
+                const lms = map.landmarks.map((L) => [L.x - L.w / 2 - 4, L.y - L.d / 2 - 4, L.x + L.w / 2 + 4, L.y + L.d / 2 + 4]);
+                for (const o of map.photoHouses) {
+                    const pts = o.pts;
+                    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+                    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+                    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+                    if (lms.some((r) => cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3])) continue;
+                    const n = foot.length;
+                    foot.push({ pts, h: o.h, kind: 0, x: x0, y: y0, w: x1 - x0, d: y1 - y0, cx, cy, src: -1, photo: o });
                     fillPoly(pts, (k) => {
                         if (type[k] === T.ROAD || type[k] === T.WATER || type[k] === T.LANDMARK) return;
                         type[k] = T.BUILDING; noBuild[k] = 1; footIdx[k] = n;

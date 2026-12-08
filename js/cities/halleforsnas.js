@@ -12,6 +12,8 @@
 MT.CITIES = MT.CITIES || {};
 (function () {
     const DATA = MT.HALLE_DATA;
+    // Hus, träd, skyltar och övergångsställen som Claude Sonnet har beskrivit från gatubilderna (tools/halle_bilder.py)
+    const PHOTO = MT.HALLE_PHOTO || {};
     const dirOf = (P, i) => {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
         const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
@@ -298,7 +300,9 @@ MT.CITIES = MT.CITIES || {};
             // Kanoter på Bruksdammen
             boatLoops: [[[300, 1000], [480, 1080], [560, 1250], [420, 1270], [300, 1230], [200, 1100]]],
             mooredBoats: [],
-            signs: [],
+            signs: PHOTO.signs || [],
+            signals: PHOTO.signals, crossings: PHOTO.cross,
+            photoTrees: PHOTO.trees, photoHouses: PHOTO.houses,
             // Utanför kartan: skog, åkrar och en och annan röd gård
             outskirts: { buildings: 0.06, h: [4.5, 7], size: [9, 15], cols: ['#8e2b1f', '#a33a2a', '#efe9df', '#e8c96a'], roofs: ['#2f3236', '#8a3b2a'], trees: 7 }
         },
