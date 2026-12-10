@@ -545,6 +545,8 @@ MT.CITIES = MT.CITIES || {};
                         const px = q.ax + (q.bx - q.ax) * k / 10, py = q.ay + (q.by - q.ay) * k / 10, d = Math.hypot(px - 1739, py - 380);
                         if (d < best) { best = d; sSt = q.s0 + q.len * k / 10; }
                     }
+                    const stP = at(sSt); MT.TrainState = { atStation: false, count: 0, x: stP.x, y: stP.z };   // läses av provkörningen (js/trainride.js)
+                    let lastKey = null;
                     const V = 24, DEC = 1.0, TD = V / DEC, DW = 30;                              // fart m/s, bromsning m/s², stopptid s
                     const dist = (tau) => {                                                      // sträcka framför stoppläget som funktion av tiden (s) från mitten av uppehållet
                         const a = Math.abs(tau) - DW / 2;
@@ -563,6 +565,9 @@ MT.CITIES = MT.CITIES || {};
                             const tau = dm * k;
                             if (Math.abs(tau) < DW / 2 + TD + 14) { act = { e, tau }; break; }
                         }
+                        const key = act ? act.e.t + ':' + act.e.dir : null;
+                        if (key !== lastKey) { lastKey = key; if (key) MT.TrainState.count++; }
+                        MT.TrainState.atStation = !!act && Math.abs(act.tau) < DW / 2;
                         cars.forEach((grp) => { grp.visible = !!act; });
                         near = false;
                         if (act) {
