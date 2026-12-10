@@ -668,6 +668,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                             lastShot = l;
                             count++;
                             status = "Bild sparad";
+                            maybePack();
                         } catch (Exception e) {
                             status = "Sparfel";
                         } finally {
@@ -715,6 +716,26 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                         lens.id, lens.zoom, lens.fovPortrait, lens.fovLandscape) : "")
                 + shotInfo);
         ex.saveAttributes();
+    }
+
+    private final java.util.concurrent.ExecutorService packExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int sincePackCheck;
+
+    /** Packar färdiga bilder till zip när de väntande bilderna når gränsen (inställning, förval 250 MB). */
+    private void maybePack() {
+        if (++sincePackCheck < 10) return;                  // räkna om bara var tionde bild
+        sincePackCheck = 0;
+        final long limit = getSharedPreferences("settings", MODE_PRIVATE).getInt("ziplimit", 250) * 1024L * 1024L;
+        if (limit <= 0 || Packer.busy()) return;
+        packExec.execute(() -> {
+            if (Packer.pending(this) < limit) return;
+            String r = Packer.run(this, limit, false);
+            if (r != null) {
+                status = r;
+                if (r.contains("inte automatiskt")) getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("ziplimit", 0).apply();
+                handler.post(this::refresh);
+            }
+        });
     }
 
     private void publish(File tmp, String name) throws IOException {
