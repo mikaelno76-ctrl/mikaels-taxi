@@ -4,6 +4,13 @@
 (function () {
     const U = MT.util;
 
+    // Färgnamn från bildstatistiken (tools/rorligt_stat.py) till spelets kulörer
+    const STAT_HEX = { vit: ['#eeeeee', '#f2f2f2'], svart: ['#111317', '#1a1c20'], grå_silver: ['#9aa0a6', '#c9ccd0', '#8e9399'], blå: ['#1f3a5f', '#3d5a73'], röd: ['#7a1f24', '#9c2b2b'], grön: ['#3f5a46', '#5b6b5a'], brun_beige: ['#a8a39a', '#7a6a55'], gul: ['#d9b94a'], orange: ['#c9702a'], annat: ['#264653'] };
+    const statPick = (rng, table, map) => {          // slumpa ur en andelstabell {namn: andel}
+        let r = rng() * Object.values(table).reduce((a, b) => a + b, 0);
+        for (const k in table) { r -= table[k]; if (r <= 0) return map ? map(k) : k; }
+        return null;
+    };
     const CAR_COLORS = ['#e8e8e8', '#c9ccd0', '#8e9399', '#2b2f35', '#111317', '#1f3a5f', '#7a1f24', '#3d5a73', '#f2f2f2', '#5b6b5a', '#a8a39a', '#264653'];
 
     MT.Traffic = {
@@ -14,7 +21,9 @@
                 const bs = MT.CITY && MT.CITY.busShare !== undefined ? MT.CITY.busShare : 0.12;   // andel bussar i trafiken
                 const r0 = rng(), r = r0 < 1 - bs ? r0 / (1 - bs) * 0.88 : 0.9;
                 const kind = r < 0.42 ? 'sedan' : r < 0.66 ? 'suv' : r < 0.78 ? 'taxi' : r < 0.88 ? 'van' : 'bus';
-                const color = kind === 'taxi' ? U.pick(rng, ['#111317', '#e8e8e8', '#2b2f35']) : kind === 'van' ? U.pick(rng, ['#f2f2f2', '#e8e8e8', '#c9ccd0']) : U.pick(rng, CAR_COLORS);
+                const ST = MT.CITY && MT.CITY.stat;
+                const stCol = ST && ST.fordon_färg && kind !== 'taxi' && kind !== 'bus' ? statPick(rng, ST.fordon_färg, (k) => (STAT_HEX[k] ? U.pick(rng, STAT_HEX[k]) : null)) : null;
+                const color = stCol ? stCol : kind === 'taxi' ? U.pick(rng, ['#111317', '#e8e8e8', '#2b2f35']) : kind === 'van' ? U.pick(rng, ['#f2f2f2', '#e8e8e8', '#c9ccd0']) : U.pick(rng, CAR_COLORS);
                 const mesh = MT.Vehicles.makeCar(kind, color);
                 if (kind === 'bus' && MT.Ads) MT.Ads.decorateBus(mesh);
                 scene.add(mesh);

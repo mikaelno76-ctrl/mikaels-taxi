@@ -40,6 +40,7 @@ MT.CITIES = MT.CITIES || {};
         order: 0,
         name: 'Hälleforsnäs',
         title: 'HÄLLEFORSNÄS',
+        stat: MT.HALLE_STAT || null,   // gatulivets statistik (bilfärger, människor), se tools/rorligt_stat.py
         noMissions: true,   // tills vidare inga Uber-uppdrag i Hälleforsnäs, bara att åka runt
         busColor: '#2e8b3d', busShare: 0.015,   // Sörmlandstrafikens gröna bussar, de går bara några gånger om dagen
         tagline: 'Riktiga gator och riktiga backar: Bruket, Kolhuset, Bruksdammen och stationen',
