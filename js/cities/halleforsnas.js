@@ -315,12 +315,12 @@ MT.CITIES = MT.CITIES || {};
                     const L = find(id);
                     B(L.x - L.w / 2, L.y - L.d / 2, L.w, L.d, h, col, roof, style, pitched ? { pitched } : undefined);
                 };
-                box('kolhuset', 11, '#7a3b2a', dark, 0, 6);          // stora kolhuset från 1800-talet, nu sommarteater
+                box('kolhuset', 8, '#7f776a', dark, 0, 8);          // stora kolhuset från 1800-talet, nu sommarteater
                 box('bruksrestaurangen', 8, brick, dark, 2, 4);
                 box('gjuteriet', 13, '#a85a3c', dark, 0, 4);          // gjuterihallen
                 box('museet', 8, '#8a3f2c', dark, 2, 3);              // Gjuterimuseet
                 box('jurss', 6, '#f1ede4', '#3e4248', 2, 3);
-                box('herrgarden', 10, '#efe0a8', '#3e4248', 2, 5);    // bruksherrgården
+                box('herrgarden', 7.5, '#c8733d', '#2f3236', 2, 6.5);    // bruksherrgården
                 box('centrumhuset', 6, '#d9d2c4', '#3e4248', 2);      // Coop och butikerna
                 box('frklarssons', 6.5, '#f6efe4', '#5a4a44', 2, 3);
                 box('maestro', 5.5, '#efe6d2', '#3e4248', 2, 3);
