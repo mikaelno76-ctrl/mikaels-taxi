@@ -951,7 +951,7 @@
                     S.offer.t -= dt;
                     MT.UI.offerRing(S.offer.t / CFG.offerTimeout);
                     if (S.offer.t <= 0) { S.offer = null; MT.UI.offer(null); S.offerT = 6 + this.rng() * 6; MT.UI.toast('Resan gick till en annan förare.', '', 2); }
-                } else {
+                } else if (!(MT.CITY && MT.CITY.noMissions)) {
                     S.offerT -= dt;
                     if (S.offerT <= 0) {
                         const o = this.makeOffer();

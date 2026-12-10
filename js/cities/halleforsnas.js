@@ -30,7 +30,8 @@ MT.CITIES = MT.CITIES || {};
         return L.concat(R.reverse());
     };
     // Järnvägen (Eskilstuna–Flen) genom stationen i norr
-    const RAIL = DATA.rail;
+    // Kartfilen har banan dubblerad de första 36 punkterna (ut och tillbaka); här används den riktiga linjen, från nordväst (Eskilstuna) mot sydost (Flen)
+    const RAIL = DATA.rail.slice(36);
     // Varåt fasaden vetter (mot närmaste gata)
     const FRONT = {"kolhuset": [0, -1], "bruksrestaurangen": [1, 0], "jurss": [0, 1], "gjuteriet": [1, 0], "museet": [1, 0], "herrgarden": [1, 0], "centrumhuset": [0, -1], "frklarssons": [0, -1], "maestro": [0, -1], "folketshus": [-1, 0], "kyrkan": [1, 0], "skolan": [0, -1], "vallen": [0, 1], "station": [0, -1], "stugorna": [0, 1]};
 
@@ -39,6 +40,7 @@ MT.CITIES = MT.CITIES || {};
         order: 0,
         name: 'Hälleforsnäs',
         title: 'HÄLLEFORSNÄS',
+        noMissions: true,   // tills vidare inga Uber-uppdrag i Hälleforsnäs, bara att åka runt
         busColor: '#2e8b3d', busShare: 0.015,   // Sörmlandstrafikens gröna bussar, de går bara några gånger om dagen
         tagline: 'Riktiga gator och riktiga backar: Bruket, Kolhuset, Bruksdammen och stationen',
         terrain: DATA.terrain,
@@ -506,34 +508,72 @@ MT.CITIES = MT.CITIES || {};
                             blink.push({ m, d });
                         }
                     }
-                    // tåget: tre vagnar, rött och vitt
+                    // Tåget: Mälartågs regionaltåg, tre vagnar. Går efter klockan i spelet.
+                    // PRELIMINÄR tidtabell (minuter efter midnatt vid stationen). Byt mot den riktiga när den finns:
+                    //   mot Flen (sydost, +1) och mot Eskilstuna (nordväst, -1).
+                    const hm = (h, m) => h * 60 + m;
+                    const TIDTABELL = [];
+                    for (let h = 6; h <= 22; h += 2) TIDTABELL.push({ t: hm(h, 29), dir: 1 });        // mot Flen
+                    for (let h = 7; h <= 21; h += 2) TIDTABELL.push({ t: hm(h, 30), dir: -1 });       // mot Eskilstuna
+                    TIDTABELL.push({ t: hm(20, 30), dir: -1 });
                     const cars = [];
-                    const red = lam('#c8202a'), white = lam('#eef1f4'), glass = lam('#1b2430', '#ffe2a8');
+                    const white = lam('#eceff2'), blue = lam('#1f4e8c'), glass = lam('#1b2430', '#ffe2a8'), grey = lam('#5a5f66'), dark = lam('#2b2f35');
                     for (let c = 0; c < 3; c++) {
                         const grp = new THREE.Group();
-                        const body = new THREE.Mesh(new THREE.BoxGeometry(24, 2.4, 3.1, 4, 1, 1), white); body.position.y = 1.9; grp.add(body);
-                        const band = new THREE.Mesh(new THREE.BoxGeometry(24.05, 0.7, 3.15, 4, 1, 1), red); band.position.y = 1.1; grp.add(band);
-                        const win = new THREE.Mesh(new THREE.BoxGeometry(22, 0.8, 3.16, 4, 1, 1), glass); win.position.y = 2.4; grp.add(win);
-                        const roof = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 2.8, 4, 1, 1), lam('#5a5f66')); roof.position.y = 3.3; grp.add(roof);
+                        const add2 = (g, m, y, z = 0, x = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); grp.add(q); return q; };
+                        add2(new THREE.BoxGeometry(24, 2.7, 3.1), white, 2.15);                    // vagnskropp
+                        add2(new THREE.BoxGeometry(24.05, 0.75, 3.14), blue, 1.15);                // blått band
+                        add2(new THREE.BoxGeometry(21.6, 0.85, 3.16), glass, 2.55);                // fönsterband
+                        add2(new THREE.BoxGeometry(23.4, 0.35, 2.7), grey, 3.65);                  // tak
+                        add2(new THREE.BoxGeometry(24, 0.5, 2.2), dark, 0.55);                     // underrede
+                        if (c === 1) {                                                           // strömavtagare på mittvagnen
+                            add2(new THREE.BoxGeometry(0.15, 1.5, 0.15), dark, 4.5, 0, 0);
+                            add2(new THREE.BoxGeometry(0.2, 0.08, 2.0), dark, 5.3, 0, 0);
+                        }
+                        if (c === 0 || c === 2) {                                                // förarhytt: snedställd framruta och lykta
+                            const f = c === 0 ? 1 : -1;
+                            add2(new THREE.BoxGeometry(0.4, 1.3, 2.7), glass, 2.5, 0, f * 12.1);
+                            add2(new THREE.BoxGeometry(0.2, 0.3, 0.5), lam('#fff6d8', '#fff6d8'), 1.1, 0.9, f * 12.15);
+                            add2(new THREE.BoxGeometry(0.2, 0.3, 0.5), lam('#fff6d8', '#fff6d8'), 1.1, -0.9, f * 12.15);
+                        }
                         grp.visible = false; scene.add(grp); cars.push(grp);
                     }
-                    const PERIOD = 170, SPEED = 24;
-                    let clock = 40, dir = 1;
-                    anim.push({ dt: (dt) => {
-                        clock += dt;
-                        if (clock > PERIOD) { clock = 0; dir = -dir; }
-                        const travel = (total + 160) / SPEED;
-                        const on = clock < travel;
-                        let s = clock * SPEED - 80;
-                        if (dir < 0) s = total - s;
-                        cars.forEach((grp, i) => {
-                            grp.visible = on;
-                            if (!on) return;
-                            const p = at(s - dir * i * 24.6);
-                            grp.position.set(p.x, Y + 0.2, p.z); grp.rotation.y = -p.ang;
-                        });
-                        const near = on && Math.hypot(at(s).x - cx, at(s).z - cz) < 260;
-                        const ph = Math.floor(clock * 2.5) % 2;
+                    // vilken sträcka längs banan (m) som stationen ligger vid
+                    let sSt = 0, best = 1e9;
+                    for (const q of segs) for (let k = 0; k <= 10; k++) {
+                        const px = q.ax + (q.bx - q.ax) * k / 10, py = q.ay + (q.by - q.ay) * k / 10, d = Math.hypot(px - 1739, py - 380);
+                        if (d < best) { best = d; sSt = q.s0 + q.len * k / 10; }
+                    }
+                    const V = 24, DEC = 1.0, TD = V / DEC, DW = 30;                              // fart m/s, bromsning m/s², stopptid s
+                    const dist = (tau) => {                                                      // sträcka framför stoppläget som funktion av tiden (s) från mitten av uppehållet
+                        const a = Math.abs(tau) - DW / 2;
+                        if (a <= 0) return 0;
+                        const d = a <= TD ? 0.5 * DEC * a * a : 0.5 * DEC * TD * TD + V * (a - TD);
+                        return tau < 0 ? -d : d;
+                    };
+                    const secPerGameMin = () => 60 / (MT.CFG.gameMinutesPerSecond * ((MT.Game && MT.Game.clockScale) || 1));
+                    let near = false;
+                    anim.push({ dt: () => {
+                        const G = MT.Game; if (!G || !G.S) return;
+                        const now = G.S.hour * 60, k = secPerGameMin();
+                        let act = null;
+                        for (const e of TIDTABELL) {
+                            let dm = now - e.t; if (dm > 720) dm -= 1440; if (dm < -720) dm += 1440;
+                            const tau = dm * k;
+                            if (Math.abs(tau) < DW / 2 + TD + 14) { act = { e, tau }; break; }
+                        }
+                        cars.forEach((grp) => { grp.visible = !!act; });
+                        near = false;
+                        if (act) {
+                            const sc = sSt + act.e.dir * dist(act.tau);                        // mittvagnens läge längs banan
+                            cars.forEach((grp, i) => {
+                                const p = at(sc + act.e.dir * (1 - i) * 24.6);                  // vagn 0 går först
+                                grp.position.set(p.x, Y + 0.2, p.z); grp.rotation.y = -p.ang + (act.e.dir < 0 ? Math.PI : 0);
+                            });
+                            const f = at(sSt + act.e.dir * dist(act.tau));
+                            near = Math.hypot(f.x - cx, f.z - cz) < 260;
+                        }
+                        const ph = Math.floor(performance.now() / 400) % 2;
                         blink.forEach((b, i) => b.m.color.setHex(near && (i % 2) === ph ? 0xff2a2a : 0x441010));
                     } });
                 }
