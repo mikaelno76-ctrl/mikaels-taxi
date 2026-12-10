@@ -67,7 +67,7 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Taxi Street Capture 0.5");
+        title.setText("Taxi Street Capture 0.6");
         title.setTextSize(24);
         root.addView(title);
 
@@ -100,6 +100,26 @@ public class MainActivity extends ComponentActivity {
                 (int) (getResources().getDisplayMetrics().widthPixels * 4 / 3f * 0.85f)));
         previewView.setVisibility(PreviewView.GONE);
         root.addView(previewView);
+
+        // ---- kamerans riktning ----
+        root.addView(heading("Åt vilket håll pekar kameran?"));
+        root.addView(small("Välj Åt höger eller Åt vänster om du håller telefonen ut genom sidofönstret. Då rättar appen "
+                + "kompassen mot färdriktningen medan du kör, så bilderna hamnar rätt på kartan även när du kör sakta."));
+        RadioGroup sides = new RadioGroup(this);
+        String[] sideLabels = {"Framåt (telefonen sitter i hållare)", "Åt höger", "Åt vänster", "Bakåt"};
+        int curSide = prefs.getInt("camside", 0);
+        for (int i = 0; i < sideLabels.length; i++) {
+            RadioButton r = new RadioButton(this);
+            r.setText(sideLabels[i]);
+            r.setId(2000 + i);
+            sides.addView(r);
+            if (i == curSide) r.setChecked(true);
+        }
+        sides.setOnCheckedChangeListener((g, id) -> {
+            prefs.edit().putInt("camside", id - 2000).apply();
+            settingsChanged();
+        });
+        root.addView(sides);
 
         // ---- bildstorlek ----
         root.addView(heading("Bildstorlek"));

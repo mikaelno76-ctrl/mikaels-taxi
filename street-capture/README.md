@@ -1,4 +1,4 @@
-# Taxi Street Capture 0.5
+# Taxi Street Capture 0.6
 
 Android-app som fotar gatan medan du kör, som referensbilder till Mikaels Taxi.
 
@@ -10,6 +10,12 @@ https://github.com/mikaelno76-ctrl/mikaels-taxi/releases/download/street-capture
 2. Öppna appen när bilen står still, välj avstånd mellan bilderna (10–100 m, standard 25 m) och tryck **Starta kameraläget**. Ge kamera, exakt plats, aviseringar (frivilligt) och "Visa ovanpå andra appar". Appen fortsätter själv efter varje fråga.
 3. Växla till Waze. Insamlingen är redan igång – du behöver inte röra telefonen under körning.
 4. Den flytande knappen visar PÅ/AV, antal bilder, avstånd och läge. Tryck för att pausa, dra för att flytta.
+
+## Kameran pekar åt sidan (nytt i 0.6)
+
+Håller du telefonen ut genom sidofönstret pekar kameran 90° från färdriktningen, och GPS-riktningen blir fel. Välj **Åt höger** eller **Åt vänster** i appen. Då mäter appen kompassen (som vet vart kameran verkligen pekar) och jämför den med färdriktningen plus sidan medan du rullar. Det glidande felet dras av, så riktningen blir rätt även vid låg fart. Ostadig kompass faller tillbaka på färdriktning plus sida.
+
+EXIF-kommentaren får fältet `kamera_sida` (fram, hoger, vanster, bak), och `riktning` kan nu vara `kompass_rattad` eller `gps_sida`.
 
 ## Fartkameraläge (nytt i 0.5)
 
