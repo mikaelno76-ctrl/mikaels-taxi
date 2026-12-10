@@ -260,7 +260,7 @@
             const glassC = '#11161c';
             if (kind === 'bus') {
                 L = 12; Wd = 2.55; H = 3.1;
-                parts.push({ geo: box, color: '#c8102e', matrix: U.m4(0, 1.75, 0, 0, 0, 0, L, 2.6, Wd) });
+                parts.push({ geo: box, color: (MT.CITY && MT.CITY.busColor) || '#c8102e', matrix: U.m4(0, 1.75, 0, 0, 0, 0, L, 2.6, Wd) });
                 parts.push({ geo: box, color: glassC, matrix: U.m4(0.2, 2.25, 0, 0, 0, 0, L - 1.2, 1.15, Wd + 0.04) });
                 parts.push({ geo: box, color: glassC, matrix: U.m4(L / 2 - 0.05, 2.0, 0, 0, 0, 0, 0.12, 1.7, Wd - 0.3) });
                 parts.push({ geo: box, color: '#e8e8e8', matrix: U.m4(0, 3.12, 0, 0, 0, 0, L - 0.4, 0.12, Wd - 0.2) });

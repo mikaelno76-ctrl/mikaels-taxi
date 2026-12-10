@@ -58,6 +58,7 @@ MT.CITIES = MT.CITIES || {};
         id: 'eskilstuna',
         name: 'Eskilstuna',
         title: 'ESKILSTUNA',
+        busColor: '#2e8b3d',   // Eskilstunas stadsbussar är gröna
         tagline: 'Ån, Klosters kyrka, Munktellstaden och Parken Zoo',
 
         start: {

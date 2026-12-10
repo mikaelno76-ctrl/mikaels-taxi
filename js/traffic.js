@@ -11,7 +11,8 @@
             const rng = U.rng(31);
             const T = { cars: [], graph, grid, scene, rng, honkCb: null };
             for (let i = 0; i < count; i++) {
-                const r = rng();
+                const bs = MT.CITY && MT.CITY.busShare !== undefined ? MT.CITY.busShare : 0.12;   // andel bussar i trafiken
+                const r0 = rng(), r = r0 < 1 - bs ? r0 / (1 - bs) * 0.88 : 0.9;
                 const kind = r < 0.42 ? 'sedan' : r < 0.66 ? 'suv' : r < 0.78 ? 'taxi' : r < 0.88 ? 'van' : 'bus';
                 const color = kind === 'taxi' ? U.pick(rng, ['#111317', '#e8e8e8', '#2b2f35']) : kind === 'van' ? U.pick(rng, ['#f2f2f2', '#e8e8e8', '#c9ccd0']) : U.pick(rng, CAR_COLORS);
                 const mesh = MT.Vehicles.makeCar(kind, color);

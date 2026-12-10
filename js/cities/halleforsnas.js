@@ -39,6 +39,7 @@ MT.CITIES = MT.CITIES || {};
         order: 0,
         name: 'Hälleforsnäs',
         title: 'HÄLLEFORSNÄS',
+        busColor: '#2e8b3d', busShare: 0.015,   // Sörmlandstrafikens gröna bussar, de går bara några gånger om dagen
         tagline: 'Riktiga gator och riktiga backar: Bruket, Kolhuset, Bruksdammen och stationen',
         terrain: DATA.terrain,
         mapVersion: 2,
@@ -315,12 +316,12 @@ MT.CITIES = MT.CITIES || {};
                     const L = find(id);
                     B(L.x - L.w / 2, L.y - L.d / 2, L.w, L.d, h, col, roof, style, pitched ? { pitched } : undefined);
                 };
-                box('kolhuset', 8, '#7f776a', dark, 0, 8);          // stora kolhuset från 1800-talet, nu sommarteater
+                box('kolhuset', 8, '#7f776a', dark, 0);   // väggarna; tunnvalvet byggs i build()          // stora kolhuset från 1800-talet, nu sommarteater
                 box('bruksrestaurangen', 8, brick, dark, 2, 4);
                 box('gjuteriet', 13, '#a85a3c', dark, 0, 4);          // gjuterihallen
                 box('museet', 8, '#8a3f2c', dark, 2, 3);              // Gjuterimuseet
                 box('jurss', 6, '#f1ede4', '#3e4248', 2, 3);
-                box('herrgarden', 7.5, '#c8733d', '#2f3236', 2, 6.5);    // bruksherrgården
+                box('herrgarden', 7.5, '#c8733d', '#2f3236', 2, 5.5);    // bruksherrgården
                 box('centrumhuset', 6, '#d9d2c4', '#3e4248', 2);      // Coop och butikerna
                 box('frklarssons', 6.5, '#f6efe4', '#5a4a44', 2, 3);
                 box('maestro', 5.5, '#efe6d2', '#3e4248', 2, 3);
@@ -384,6 +385,40 @@ MT.CITIES = MT.CITIES || {};
                 face('jurss', 'JÜRSS MEJERI', 5.4, 11, 1.2, '#2f5a36', '#f6f1e4');
                 face('folketshus', 'FOLKETS HUS', 7.4, 14, 1.6, '#b3202a');
                 face('skolan', 'BRUKSSKOLAN', 6.4, 14, 1.4, '#2b3a46', '#f1ede4');
+
+                // ---- Kolhuset: stenhus med tunnvalv och rundbågiga portar i gaveln ----
+                {
+                    const L = find('kolhuset'), stone = lam('#7f776a'), roofM = lam('#2f3236'), door = lam('#2b221b'), niche = lam('#6b645a'), light = lam('#cfc7b6');
+                    const rx = L.d / 2 + 0.4, ry = 7.5, pts = [];
+                    for (let k = 0; k <= 14; k++) { const t = Math.PI * k / 14; pts.push(new THREE.Vector2(Math.cos(t) * rx, Math.sin(t) * ry)); }
+                    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: L.w + 0.8, bevelEnabled: false });
+                    g.translate(0, 0, -(L.w + 0.8) / 2);
+                    const vault = add(g, [stone, roofM], L.x, Y + 8, L.y, Math.PI / 2);
+                    const arch = (w, h, dp) => {
+                        const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(-w / 2, h - w / 2); sh.absarc(0, h - w / 2, w / 2, Math.PI, 0, true); sh.lineTo(w / 2, 0); sh.closePath();
+                        return new THREE.ExtrudeGeometry(sh, { depth: dp, bevelEnabled: false });
+                    };
+                    const ex = L.x + L.w / 2 + 0.02;                           // gaveln mot gården: två portar och tre blinda nischer
+                    for (const dz of [-5.2, 5.2]) {
+                        add(arch(4.6, 5.6, 0.1), light, ex, Y, L.y + dz, Math.PI / 2);
+                        add(arch(3.4, 4.8, 0.2), door, ex + 0.02, Y, L.y + dz, Math.PI / 2);
+                    }
+                    for (const dz of [-9, 0, 9]) add(arch(2.2, 4.4, 0.08), niche, ex, Y + 2.2, L.y + dz, Math.PI / 2);
+                    for (let k = -2; k <= 2; k++) add(arch(2.4, 4.2, 0.08), niche, L.x + k * 11, Y + 1.5, L.y - L.d / 2 - 0.02, 0);   // långsidans blinda nischer
+                }
+
+                // ---- Herrgården: mittrisalit med gavel, spetsbågefönster och fialer ----
+                {
+                    const L = find('herrgarden'), wall = lam('#c8733d'), roofM = lam('#2f3236'), white = lam('#efe9dc'), glass = lam('#2a3340');
+                    const z0 = L.y - L.d / 2;                                  // fasaden mot norr, mot Kolhuset och dammen
+                    add(new THREE.BoxGeometry(12, 11, 3), wall, L.x, Y + 5.5, z0 - 1.5);
+                    const tri = new THREE.Shape([new THREE.Vector2(-6.4, 0), new THREE.Vector2(6.4, 0), new THREE.Vector2(0, 4.2)]);
+                    const tg = new THREE.ExtrudeGeometry(tri, { depth: 3.6, bevelEnabled: false });
+                    add(tg, [wall, roofM], L.x, Y + 11, z0 - 3.2, 0);
+                    for (const sx of [-6.1, 6.1]) { add(new THREE.BoxGeometry(0.6, 11.4, 0.5), white, L.x + sx, Y + 5.7, z0 - 3.05); add(new THREE.ConeGeometry(0.55, 2.4, 4), white, L.x + sx, Y + 12.4, z0 - 3.05, Math.PI / 4); }
+                    const arch = (w, h) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(-w / 2, h - w / 2); sh.lineTo(0, h); sh.lineTo(w / 2, h - w / 2); sh.lineTo(w / 2, 0); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }); };
+                    for (const dx of [-3.4, 0, 3.4]) { add(arch(1.5, 2.8), white, L.x + dx, Y + 7.4, z0 - 3.04, 0); add(arch(1.1, 2.4), glass, L.x + dx, Y + 7.5, z0 - 3.1, 0); }
+                }
 
                 // herrgården: flaggstång med vajande flagga
                 {
