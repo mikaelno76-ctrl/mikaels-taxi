@@ -5,8 +5,10 @@ import json, sys, math, base64, time
 import numpy as np
 from pyproj import Transformer
 from PIL import Image, ImageDraw
+from scipy.ndimage import zoom
 
 OSM, OUT = sys.argv[1], sys.argv[2]
+XYZ = sys.argv[3:]   # valfritt: Lantmäteriets Markhöjdmodell 50 m (.xyz, kommatecken som decimal)
 LON0, LON1, LAT0, LAT1 = 16.440, 16.585, 59.340, 59.400
 T = Transformer.from_crs(4326, 3006, always_xy=True)
 cs = [T.transform(lo, la) for lo in (LON0, LON1) for la in (LAT0, LAT1)]
@@ -273,8 +275,43 @@ DIST = {'centrum': (16.500, 59.364, 16.527, 59.374), 'munktell': (16.498, 59.374
 dist = {}
 for k, (a, b, c, e) in DIST.items():
     x0, y1 = g(a, b); x1, y0 = g(c, e); dist[k] = [round(x0), round(y0), round(x1), round(y1)]
+terrain = None
+if XYZ:
+    import io
+    from scipy.interpolate import RegularGridInterpolator
+    from scipy.ndimage import gaussian_filter
+    rows = []
+    for fn in XYZ:
+        a = np.loadtxt(io.StringIO(open(fn).read().replace(',', '.')))
+        m = (a[:, 0] > E0 - 2000) & (a[:, 0] < E1 + 2000) & (a[:, 1] > N1 - 2000) & (a[:, 1] < N0 + 2000)
+        rows.append(a[m])
+    a = np.vstack(rows)
+    CELL, PADT = 16.0, 1200.0
+    gx = np.arange(-PADT, W + PADT + 0.1, CELL); gy = np.arange(-PADT, H + PADT + 0.1, CELL)
+    # rutnätet är lagrat i x = öst, y = söder
+    from scipy.interpolate import griddata
+    px_, py_ = a[:, 0] - E0, N0 - a[:, 1]
+    GX, GY = np.meshgrid(gx, gy)
+    Z = griddata((px_, py_), a[:, 2], (GX, GY), method='linear')
+    Zn = griddata((px_, py_), a[:, 2], (GX, GY), method='nearest')
+    Z = np.where(np.isnan(Z), Zn, Z)
+    # vattenytans nivå: median där masken säger vatten
+    zi = RegularGridInterpolator((gy, gx), Z, bounds_error=False, fill_value=None)
+    wy, wx = np.nonzero(water[::2, ::2])
+    sel = (wy * 2 * MC + my0 > 0) & (wy * 2 * MC + my0 < H) & (wx * 2 * MC + mx0 > 0) & (wx * 2 * MC + mx0 < W)
+    wz = zi(np.c_[wy[sel] * 2 * MC + my0, wx[sel] * 2 * MC + mx0])
+    ref = float(np.percentile(wz, 40))
+    print('vattennivå', ref, 'Z min/max', Z.min(), Z.max())
+    w16 = zoom(water.astype(float), (len(gy) / MH, len(gx) / MW), order=1) > 0.5
+    w16 = w16[:len(gy), :len(gx)]
+    Dm = gaussian_filter(np.maximum(Z - ref, 0.0), 1.0)
+    Dm[w16] = 0.0
+    cm = np.clip(np.round(Dm * 100), 0, 32000).astype('<i2')
+    terrain = {'x0': -PADT, 'y0': -PADT, 'cell': CELL, 'nx': int(len(gx)), 'ny': int(len(gy)), 'ref': ref,
+               'b64': base64.b64encode(cm.tobytes()).decode()}
+    print('D max', Dm.max())
 out = {'W': W, 'H': H, 'origin': [E0, N0], 'roads': roads, 'mask': mask, 'foot': foot, 'parks': parks,
-       'poi': poi, 'snap': snapped, 'chargers': chargers, 'lm': lm, 'dist': dist}
+       'poi': poi, 'snap': snapped, 'chargers': chargers, 'lm': lm, 'dist': dist, 'terrain': terrain}
 with open(OUT, 'w') as fh:
     fh.write('// Genererad av tools/esk_convert.py från OpenStreetMap (© OpenStreetMaps bidragsgivare, ODbL)\n')
     fh.write('// Redigera inte för hand – kör skriptet igen.\n')

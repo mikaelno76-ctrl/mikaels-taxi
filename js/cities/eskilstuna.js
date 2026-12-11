@@ -48,6 +48,7 @@ MT.CITIES.eskilstuna = Object.assign({}, OLD, {
     order: 20,
     name: 'Eskilstuna',
     tagline: 'Ån, Klosters kyrka, Munktellstaden och Parken Zoo – på riktigt',
+    terrain: D.terrain,
     start: {
         pos: { x: cars.x, y: cars.y, angle: S['Eskilstuna C'][2] },
         area: 'Eskilstuna C',
