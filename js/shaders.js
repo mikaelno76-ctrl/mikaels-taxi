@@ -247,25 +247,47 @@ void main(){
 varying vec3 vWP;
 void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += terrH(wp.xz); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
     const WATER_F = COMMON + /* glsl */ `
+uniform sampler2D uWD; uniform vec2 uWDSize; uniform float uHasWD;
 varying vec3 vWP;
 void main(){
   vec2 p = vWP.xz; float t = uTime;
   vec2 g = vec2(cos(p.x * 0.06 + t * 0.9), cos(p.y * 0.05 + t * 0.7)) * 0.35;
   g += vec2(cos(p.x * 0.17 - p.y * 0.11 + t * 1.6), cos(p.y * 0.19 + p.x * 0.07 + t * 1.3)) * 0.22;
   g += vec2(noise2(p * 0.32 + t * 0.4) - 0.5, noise2(p * 0.3 - t * 0.37) - 0.5) * 0.6;
-  vec3 n = normalize(vec3(g.x * 0.13, 1.0, g.y * 0.13));
+  g += vec2(noise2(p * 1.1 + t * 0.9) - 0.5, noise2(p * 1.0 - t * 0.8) - 0.5) * 0.35;
+  vec3 n = normalize(vec3(g.x * 0.2, 1.0, g.y * 0.2));
   float dist = distance(vWP, cameraPosition);
-  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(200.0, 900.0, dist)));
+  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(250.0, 1100.0, dist)));
   vec3 V = normalize(cameraPosition - vWP);
   float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-  vec3 deep = mix(vec3(0.04, 0.12, 0.16), vec3(0.008, 0.02, 0.04), uNight);
+  // avstånd från stranden i meter (0 vid land)
+  float sd = 20.0;
+  if (uHasWD > 0.5) sd = texture2D(uWD, p / (uWDSize * 4.0)).r * 255.0 / 20.0 * 4.0;
+  // grunt vatten är turkost, djupt är mörkt blått
+  vec3 shallow = mix(vec3(0.10, 0.36, 0.40), vec3(0.035, 0.10, 0.15), uNight);
+  vec3 deep = mix(vec3(0.02, 0.15, 0.30), vec3(0.012, 0.045, 0.10), uNight);
+  vec3 body = mix(shallow, deep, smoothstep(1.0, 16.0, sd));
+  body *= 0.86 + 0.28 * noise2(p * vec2(0.25, 0.7) + vec2(t * 0.2, -t * 0.1));
   vec3 refl = mix(uSkyHor, uSkyTop, 0.35);
-  vec3 col = mix(deep + uSkyAmb * 0.1, refl, 0.22 + 0.62 * fres);
+  vec3 col = mix(body + uSkyAmb * 0.1, refl, 0.16 + 0.58 * fres);
   vec3 Rf = reflect(-V, n);
-  float spec = pow(max(dot(Rf, uSunDir), 0.0), 140.0);
+  float spec = pow(max(dot(Rf, uSunDir), 0.0), 120.0);
   col += uSunCol * spec * 1.8;
-  float gl = step(0.975, noise2(p * vec2(0.6, 2.2) + vec2(t * 0.25, -t * 0.15)));
-  col += uNight * gl * vec3(1.0, 0.78, 0.45) * 0.55;
+  // glitter av solen i krusningarna
+  float sp2 = pow(max(dot(Rf, uSunDir), 0.0), 18.0) * smoothstep(0.55, 0.8, noise2(p * 0.9 + t * 0.7));
+  col += uSunCol * sp2 * 0.35 * (1.0 - uNight);
+  // ljusa kamm som drar fram över ytan
+  float crest = smoothstep(0.72, 0.9, noise2(p * vec2(0.5, 1.3) + vec2(t * 0.45, t * 0.2)) * 0.6 + noise2(p * 1.7 - t * 0.6) * 0.4);
+  col += mix(vec3(0.55, 0.65, 0.7), uSkyHor, 0.4) * crest * 0.16 * (1.0 - uNight * 0.7);
+  // skumkant mot stranden
+  float shore = 1.0 - smoothstep(0.4, 4.5, sd);
+  float foam = shore * smoothstep(0.25, 0.7, noise2(p * 0.9 + vec2(t * 0.3, t * 0.2)) * 0.7 + 0.3 * sin(sd * 3.0 - t * 1.5));
+  float ring = pow(sin(sd * 1.4 - t * 0.9) * 0.5 + 0.5, 6.0) * (1.0 - smoothstep(2.0, 9.0, sd)) * 0.3;
+  col = mix(col, vec3(0.86, 0.9, 0.92) * (0.35 + 0.65 * (1.0 - uNight)), clamp(foam * 0.85 + ring * 0.5, 0.0, 0.9));
+  float gl = step(0.96, noise2(p * vec2(0.6, 2.2) + vec2(t * 0.25, -t * 0.15)));
+  col += uNight * gl * vec3(1.0, 0.78, 0.45) * 0.9;
+  // natten: svagt ljus från himlen så att vattnet skiljer sig från mörk mark
+  col += uNight * vec3(0.04, 0.09, 0.16) * (0.6 + fres);
   col += headlight(n, vWP) * 0.12;
   col = mix(col, vec3(0.75, 0.8, 0.86), uSnow * 0.08);
   gl_FragColor = vec4(fogit(col, vWP), 1.0);
@@ -420,7 +442,7 @@ void main(){
         terrainGround: (cells, w, h, outside, outsideK) => make(GROUND_V, TGROUND_F, {}, { uCells: { value: cells }, uCellsSize: { value: new THREE.Vector2(w, h) }, uOutside: { value: outside }, uOutsideK: { value: outsideK } }),
         TERRAIN_GLSL: TERR,
         road: () => make(ROAD_V, ROAD_F, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-        water: () => make(WATER_V, WATER_F),
+        water: (tex, w, h) => make(WATER_V, WATER_F, {}, { uWD: { value: tex || null }, uWDSize: { value: new THREE.Vector2(w || 1, h || 1) }, uHasWD: { value: tex ? 1 : 0 } }),
         sky: () => make(SKY_V, SKY_F, { side: THREE.BackSide, depthWrite: false, depthTest: false }, { uOvercast: { value: 0 } }),
         tree: (isTrunk, bare) => make(TREE_V, TREE_F, {}, { uIsTrunk: { value: isTrunk ? 1 : 0 }, uBare: { value: bare ? 1 : 0 } }),
         bare: (map) => make(BARE_V, BARE_F, { side: THREE.DoubleSide }, { uMap: { value: map } }),

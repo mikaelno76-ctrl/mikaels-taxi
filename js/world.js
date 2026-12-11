@@ -639,7 +639,22 @@
         wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
         wg.setIndex(wi);
         wg.computeBoundingSphere();
-        const water = new THREE.Mesh(wg, MT.Shaders.water());
+        // avstånd från land in i vattnet (i rutor om 4 m), så att vattnet kan få skumkant, grunt och djupt
+        const wd = new Uint8Array(N * 4), dist = new Uint8Array(N).fill(255), q = new Int32Array(N);
+        let qh = 0, qt = 0;
+        for (let k = 0; k < N; k++) if (type[k] !== GT.WATER) { dist[k] = 0; q[qt++] = k; }
+        while (qh < qt) {
+            const k = q[qh++], d = dist[k]; if (d >= 12) continue;
+            const i = k % GW, j = (k / GW) | 0;
+            if (i > 0 && dist[k - 1] > d + 1) { dist[k - 1] = d + 1; q[qt++] = k - 1; }
+            if (i < GW - 1 && dist[k + 1] > d + 1) { dist[k + 1] = d + 1; q[qt++] = k + 1; }
+            if (j > 0 && dist[k - GW] > d + 1) { dist[k - GW] = d + 1; q[qt++] = k - GW; }
+            if (j < GH - 1 && dist[k + GW] > d + 1) { dist[k + GW] = d + 1; q[qt++] = k + GW; }
+        }
+        for (let k = 0; k < N; k++) { wd[k * 4] = Math.min(dist[k], 12) * 20; wd[k * 4 + 3] = 255; }
+        const wdTex = new THREE.DataTexture(wd, GW, GH, THREE.RGBAFormat, THREE.UnsignedByteType);
+        wdTex.magFilter = wdTex.minFilter = THREE.LinearFilter; wdTex.generateMipmaps = false; wdTex.needsUpdate = true;
+        const water = new THREE.Mesh(wg, MT.Shaders.water(wdTex, GW, GH));
         water.frustumCulled = false;
         return { ground, water };
     }
