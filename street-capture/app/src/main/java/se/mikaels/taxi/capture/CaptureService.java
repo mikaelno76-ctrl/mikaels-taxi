@@ -75,7 +75,9 @@ import java.util.concurrent.Executor;
  *
  * - Startar insamlingen automatiskt när kameraläget aktiveras: ingen knapptryckning under körning.
  * - Står bilen still tas inga bilder (avståndet ändras inte), och efter en minut vilar kameran.
- * - Riktning: GPS-färdriktning när bilen rör sig, kompass som reserv vid låg fart.
+ * - Riktning: GPS-färdriktning när bilen rör sig, kompass som reserv vid låg fart. Om kameran inte pekar framåt
+ *   (hållen ut genom sidofönstret) lär sig appen hur mycket kompassen avviker från färdriktningen plus sidan
+ *   och rättar kompassen, så riktningen följer vart kameran faktiskt pekar även vid låg fart.
  * - Allt sparas lokalt. Ingen nätverksåtkomst.
  * - Fungerar från Android 8 (minSdk 26).
  */
@@ -134,6 +136,10 @@ public class CaptureService extends LifecycleService implements SensorEventListe
     private float pressure = Float.NaN;   // lufttryck i hPa från barometern
     private long pressureTime;
     private String headingSource = "kompass";
+    private int camSide;                     // 0 framåt, 1 höger, 2 vänster, 3 bakåt (relativt färdriktningen)
+    private static final double[] SIDE_DEG = {0, 90, -90, 180};
+    private double biasSin, biasCos;         // glidande medelvärde av kompassens fel, som vektor
+    private int biasN;
 
     private boolean running;
     private boolean busy;
@@ -406,6 +412,8 @@ public class CaptureService extends LifecycleService implements SensorEventListe
             lens = Lenses.chosen(provider, prefs);
             CameraSelector sel = Lenses.selector(provider, lens);
             shotSize = Lenses.size(prefs);
+            int cs = prefs.getInt("camside", 0);
+            if (cs != camSide) { camSide = cs; biasN = 0; }
             ResolutionSelector rs = new ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                     .setResolutionStrategy(new ResolutionStrategy(shotSize,
@@ -530,14 +538,42 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         return fix != null && SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos() < 15_000_000_000L;
     }
 
-    /** Färdriktning från GPS när bilen rör sig, annars kompass. Grader från sann nord. */
+    /**
+     * Kamerans riktning i grader från sann nord.
+     * Framåt: GPS-färdriktning när bilen rör sig, annars kompass.
+     * Åt sidan eller bakåt: kompassen mäter vart kameran pekar, men bilens plåt stör den. När bilen rullar
+     * jämförs kompassen med färdriktningen plus sidan, och felet (som ändras långsamt) dras av. Är felet
+     * ostadigt, eller saknas kompass, används färdriktningen plus sidan när bilen rullar.
+     */
     private Double heading(Location l) {
-        if (l.hasBearing() && l.hasSpeed() && l.getSpeed() >= GPS_HEADING_SPEED) {
-            headingSource = "gps";
-            return (double) l.getBearing();
+        boolean moving = l.hasBearing() && l.hasSpeed() && l.getSpeed() >= GPS_HEADING_SPEED;
+        if (camSide == 0) {
+            if (moving) {
+                headingSource = "gps";
+                return (double) l.getBearing();
+            }
+            headingSource = "kompass";
+            return compass(l);
+        }
+        double side = SIDE_DEG[camSide];
+        Double c = compass(l);
+        if (moving && c != null) {
+            double d = Math.toRadians(c - l.getBearing() - side);
+            if (biasN == 0) { biasSin = Math.sin(d); biasCos = Math.cos(d); }
+            else { biasSin = biasSin * 0.9 + Math.sin(d) * 0.1; biasCos = biasCos * 0.9 + Math.cos(d) * 0.1; }
+            biasN++;
+        }
+        if (c != null && biasN >= 5 && Math.hypot(biasSin, biasCos) > 0.6) {
+            double bias = Math.toDegrees(Math.atan2(biasSin, biasCos));
+            headingSource = "kompass_rattad";
+            return (c - bias + 720) % 360;
+        }
+        if (moving) {
+            headingSource = "gps_sida";
+            return (l.getBearing() + side + 720) % 360;
         }
         headingSource = "kompass";
-        return compass(l);
+        return c;
     }
 
     private Double compass(Location l) {
@@ -632,6 +668,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                             lastShot = l;
                             count++;
                             status = "Bild sparad";
+                            maybePack();
                         } catch (Exception e) {
                             status = "Sparfel";
                         } finally {
@@ -668,7 +705,7 @@ public class CaptureService extends LifecycleService implements SensorEventListe
         long kmh = l.hasSpeed() ? Math.round(l.getSpeed() * 3.6) : -1;
         // Android nollställer EXIF-platsfälten när en bild delas till en annan app. Därför
         // ligger position och riktning också i kommentaren, som följer med vid delning.
-        ex.setAttribute(ExifInterface.TAG_USER_COMMENT, "utc_ms=" + time + ";riktning=" + source
+        ex.setAttribute(ExifInterface.TAG_USER_COMMENT, "utc_ms=" + time + ";kamera_sida=" + new String[]{"fram", "hoger", "vanster", "bak"}[camSide] + ";riktning=" + source
                 + ";noggrannhet_m=" + Math.round(l.getAccuracy()) + ";fart_kmh=" + kmh
                 + String.format(Locale.US, ";lat=%.6f;lon=%.6f;riktning_grader=%.1f",
                         l.getLatitude(), l.getLongitude(), dir)
@@ -679,6 +716,26 @@ public class CaptureService extends LifecycleService implements SensorEventListe
                         lens.id, lens.zoom, lens.fovPortrait, lens.fovLandscape) : "")
                 + shotInfo);
         ex.saveAttributes();
+    }
+
+    private final java.util.concurrent.ExecutorService packExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int sincePackCheck;
+
+    /** Packar färdiga bilder till zip när de väntande bilderna når gränsen (inställning, förval 250 MB). */
+    private void maybePack() {
+        if (++sincePackCheck < 10) return;                  // räkna om bara var tionde bild
+        sincePackCheck = 0;
+        final long limit = getSharedPreferences("settings", MODE_PRIVATE).getInt("ziplimit", 250) * 1024L * 1024L;
+        if (limit <= 0 || Packer.busy()) return;
+        packExec.execute(() -> {
+            if (Packer.pending(this) < limit) return;
+            String r = Packer.run(this, limit, false);
+            if (r != null) {
+                status = r;
+                if (r.contains("inte automatiskt")) getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("ziplimit", 0).apply();
+                handler.post(this::refresh);
+            }
+        });
     }
 
     private void publish(File tmp, String name) throws IOException {

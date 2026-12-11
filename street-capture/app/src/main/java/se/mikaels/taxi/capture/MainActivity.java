@@ -48,6 +48,16 @@ public class MainActivity extends ComponentActivity {
     private RadioGroup lensGroup;
     private PreviewView previewView;
     private Button previewButton;
+    private TextView zipInfo;
+
+    private void updateZipInfo() {
+        if (zipInfo == null) return;
+        new Thread(() -> {
+            final int zips = Packer.zipCount(getApplicationContext());
+            final long mb = Packer.pending(getApplicationContext()) / (1024 * 1024);
+            runOnUiThread(() -> zipInfo.setText("Färdiga zip-filer: " + zips + " · bilder som väntar: " + mb + " MB"));
+        }).start();
+    }
     private ProcessCameraProvider provider;
     private List<Lenses.Lens> lenses;
     private boolean previewOn = false;
@@ -67,7 +77,7 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Taxi Street Capture 0.5");
+        title.setText("Taxi Street Capture 0.7");
         title.setTextSize(24);
         root.addView(title);
 
@@ -100,6 +110,60 @@ public class MainActivity extends ComponentActivity {
                 (int) (getResources().getDisplayMetrics().widthPixels * 4 / 3f * 0.85f)));
         previewView.setVisibility(PreviewView.GONE);
         root.addView(previewView);
+
+        // ---- kamerans riktning ----
+        root.addView(heading("Åt vilket håll pekar kameran?"));
+        root.addView(small("Välj Åt höger eller Åt vänster om du håller telefonen ut genom sidofönstret. Då rättar appen "
+                + "kompassen mot färdriktningen medan du kör, så bilderna hamnar rätt på kartan även när du kör sakta."));
+        RadioGroup sides = new RadioGroup(this);
+        String[] sideLabels = {"Framåt (telefonen sitter i hållare)", "Åt höger", "Åt vänster", "Bakåt"};
+        int curSide = prefs.getInt("camside", 0);
+        for (int i = 0; i < sideLabels.length; i++) {
+            RadioButton r = new RadioButton(this);
+            r.setText(sideLabels[i]);
+            r.setId(2000 + i);
+            sides.addView(r);
+            if (i == curSide) r.setChecked(true);
+        }
+        sides.setOnCheckedChangeListener((g, id) -> {
+            prefs.edit().putInt("camside", id - 2000).apply();
+            settingsChanged();
+        });
+        root.addView(sides);
+
+        // ---- zip-batchar ----
+        root.addView(heading("Packa ihop bilderna"));
+        root.addView(small("När bilderna väntar på att packas når gränsen packar appen dem till en zip-fil i Download/TaxiStreetCapture "
+                + "och raderar bilderna först när zip-filen är kontrollerad. Sedan börjar nästa zip. Ladda upp zip-filerna i nummerordning."));
+        RadioGroup zl = new RadioGroup(this);
+        int[] zlMb = {250, 150, 400, 0};
+        String[] zlLabels = {"250 MB per zip (förval)", "150 MB per zip", "400 MB per zip", "Av, packa aldrig automatiskt"};
+        int curZl = prefs.getInt("ziplimit", 250);
+        for (int i = 0; i < zlMb.length; i++) {
+            RadioButton r = new RadioButton(this);
+            r.setText(zlLabels[i]); r.setId(3000 + i);
+            zl.addView(r);
+            if (zlMb[i] == curZl) r.setChecked(true);
+        }
+        zl.setOnCheckedChangeListener((g, id) -> prefs.edit().putInt("ziplimit", zlMb[id - 3000]).apply());
+        root.addView(zl);
+        zipInfo = small("");
+        root.addView(zipInfo);
+        Button packNow = new Button(this);
+        packNow.setText("Packa allt nu");
+        packNow.setOnClickListener(v -> {
+            if (Packer.busy()) { Toast.makeText(this, "Packar redan", Toast.LENGTH_SHORT).show(); return; }
+            packNow.setEnabled(false);
+            new Thread(() -> {
+                String r = Packer.run(getApplicationContext(), 250L * 1024 * 1024, true);
+                runOnUiThread(() -> {
+                    packNow.setEnabled(true);
+                    Toast.makeText(this, r == null ? "Inga bilder att packa" : r, Toast.LENGTH_LONG).show();
+                    updateZipInfo();
+                });
+            }).start();
+        });
+        root.addView(packNow);
 
         // ---- bildstorlek ----
         root.addView(heading("Bildstorlek"));
@@ -314,6 +378,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        updateZipInfo();
         // Kom tillbaka från inställningen "Visa ovanpå andra appar": fortsätt automatiskt.
         if (waitingForOverlay && Settings.canDrawOverlays(this)) {
             waitingForOverlay = false;
