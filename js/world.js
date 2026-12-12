@@ -685,11 +685,14 @@
 
     // ---------- Tomtdetaljer vid husen som bara finns på gatubilderna ----------
     // staket och häckar mot gatan, brevlådor, flaggstänger och uthus
-    function buildYards(scene, map, grid, culls) {
+    function buildYards(scene, map, grid, culls, season, winter) {
         const rng = U.rng(70213);
         const items = new Map();          // nyckel: kluster + färg → lista med instanser
         const geos = { box: new THREE.BoxGeometry(1, 1, 1) };
         geos.box.translate(0, 0.5, 0);
+        geos.sph = new THREE.IcosahedronGeometry(0.5, 1); geos.sph.translate(0, 0.5, 0);
+        geos.cone = new THREE.ConeGeometry(0.5, 1, 6); geos.cone.translate(0, 0.5, 0);
+        geos.cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); geos.cyl.translate(0, 0.5, 0);
         const add = (kind, color, x, z, ang, sx, sy, sz, y0 = 0) => {
             const k = kind + '|' + color + '|' + Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
             if (!items.has(k)) items.set(k, { kind, color, list: [] });
@@ -699,7 +702,22 @@
         const HEDGE = '#4d6a3e';
         const BOXC = ['#8e2b1f', '#a33a2a', '#efe9df', '#7a5a3a'];
         const okAt = (x, z) => { const t = grid.typeAt(x, z); return t !== MT.T.ROAD && t !== MT.T.WATER && t !== MT.T.BUILDING; };
-        for (const o of map.photoHouses) {
+        // de generade småhusen (axelrätta lådor) får också tomt: fronten vänds mot närmaste gata
+        const lots = map.photoHouses.slice();
+        for (const b of grid.buildings) {
+            if (b.h > 9 || b.w < 5 || b.d < 5 || b.style === 1) continue;
+            const cx = b.x + b.w / 2, cz = b.y + b.d / 2;
+            const probe = (dx, dz, half) => { for (let t = half + 0.5; t < half + 22; t += 1.5) if (grid.typeAt(cx + dx * t, cz + dz * t) === MT.T.ROAD) return t - half; return 99; };
+            const dn = [probe(0, -1, b.d / 2), probe(0, 1, b.d / 2), probe(-1, 0, b.w / 2), probe(1, 0, b.w / 2)];
+            const m = Math.min(...dn); if (m > 20) continue;
+            const side = dn.indexOf(m), x = b.x, y = b.y, w = b.w, d = b.d;
+            const pts = side === 0 ? [[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
+                : side === 1 ? [[x + w, y + d], [x, y + d], [x, y], [x + w, y]]
+                : side === 2 ? [[x, y + d], [x, y], [x + w, y], [x + w, y + d]]
+                : [[x + w, y], [x + w, y + d], [x, y + d], [x, y]];
+            lots.push({ pts });
+        }
+        for (const o of lots) {
             const P = o.pts;
             const tx = P[1][0] - P[0][0], tz = P[1][1] - P[0][1], W = Math.hypot(tx, tz);
             const nx0 = P[3][0] - P[0][0], nz0 = P[3][1] - P[0][1], D = Math.hypot(nx0, nz0);
@@ -755,6 +773,100 @@
                     add('box', '#34373b', sx_, sz_, ang, sw + 0.5, 0.22, sd + 0.5, 2.3);
                 }
             }
+
+            // ---- trädgården: fruktträd, bärbuskar, odlingslådor, pergola, lekplats, tvättlina, vedtravar ----
+            const g = (a, b) => [P[0][0] + ux * a + nx * b, P[0][1] + uz * a + nz * b];
+            const put = (kind, color, a, b, sx, sy, sz, y0 = 0, rot = 0) => {
+                const [x, z] = g(a, b); if (!okAt(x, z)) return false;
+                add(kind, color, x, z, ang + rot, sx, sy, sz, y0); return true;
+            };
+            const rnd = (lo, hi) => lo + rng() * (hi - lo);
+            const summerish = !winter;
+            const backB = D + 2.5;
+            // grusgång från grinden mot dörren
+            if (style !== 'none' || rng() < 0.6) {
+                const ga = W * (0.25 + rng() * 0.5);
+                for (let b = -front; b < -0.3; b += 1.0) put('box', '#b9ad96', ga, b + 0.5, 1.1, 0.04, 1.1, 0.0);
+            }
+            // blomsterrabatter framför huset
+            if (rng() < 0.7) {
+                const cols = winter ? ['#e9eef0'] : season === 'spring' ? ['#f2c6d8', '#f6e27a', '#ffffff', '#c9a7e6'] : season === 'autumn' ? ['#d9822b', '#b5412a', '#e6c04a'] : ['#e8506a', '#f1c93b', '#ffffff', '#9b6ad6', '#f08a3c'];
+                const row = rng() < 0.5 ? -1.2 : 0.9;
+                for (let a = 0.8; a < W - 0.8; a += 0.55) if (rng() < 0.75) put('sph', cols[(rng() * cols.length) | 0], a, row, 0.32, 0.3, 0.32, 0.05);
+                put('box', winter ? '#e9eef0' : '#5b4636', W / 2, row, W - 1.2, 0.12, 0.7, 0);
+            }
+            // fruktträd (äpple, päron, plommon) i baktomten eller vid sidan
+            const nTrees = rng() < 0.25 ? 0 : 1 + ((rng() * 3) | 0);
+            for (let t = 0; t < nTrees; t++) {
+                const a = rnd(-3.5, W + 3.5), b = rnd(backB, backB + 7);
+                const [x, z] = g(a, b); if (!okAt(x, z) || !okAt(x + 1.5, z) || !okAt(x - 1.5, z) || !okAt(x, z + 1.5) || !okAt(x, z - 1.5)) continue;
+                const sc = rnd(0.9, 1.35);
+                add('cyl', '#5a4332', x, z, 0, 0.3 * sc, 1.7 * sc, 0.3 * sc);
+                if (winter) {
+                    for (let k = 0; k < 4; k++) add('box', '#5a4332', x + Math.cos(k * 1.6) * 0.5 * sc, z + Math.sin(k * 1.6) * 0.5 * sc, k * 1.6, 1.4 * sc, 0.1, 0.1, 2.0 * sc);
+                    continue;
+                }
+                const leaf = season === 'spring' ? ['#f4d6df', '#f7e3e8', '#b6d68a'][(rng() * 3) | 0] : season === 'autumn' ? ['#d9a02e', '#c27a2a', '#9aa13a'][(rng() * 3) | 0] : ['#5f8f3a', '#4f7a35', '#6e9a40'][(rng() * 3) | 0];
+                add('sph', leaf, x, z, 0, 3.0 * sc, 2.4 * sc, 3.0 * sc, 1.4 * sc);
+                const fruit = season === 'autumn' || season === 'summer' ? ['#c7352b', '#d9c13a', '#a4b43a', '#7b2d5a'][(rng() * 4) | 0] : null;
+                if (fruit) for (let k = 0; k < 7; k++) {
+                    const ph = rng() * 6.28, rr = rnd(0.9, 1.45) * sc;
+                    add('sph', fruit, x + Math.cos(ph) * rr, z + Math.sin(ph) * rr, 0, 0.2, 0.2, 0.2, (1.6 + rng() * 1.6) * sc);
+                }
+                if (season === 'autumn' && rng() < 0.6) for (let k = 0; k < 4; k++) add('sph', fruit || '#c7352b', x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 0, 0.18, 0.18, 0.18, 0.02);   // fallfrukt
+            }
+            // bärbuskar (vinbär, krusbär)
+            for (let k = 0, n = (rng() * 4) | 0; k < n; k++) put('sph', winter ? '#6e5f52' : '#3e6a35', rnd(0, W), rnd(backB + 1, backB + 8), rnd(0.8, 1.2), rnd(0.7, 1.0), rnd(0.8, 1.2), 0);
+            // odlingslådor
+            if (rng() < 0.45) {
+                const a0 = rnd(0, Math.max(1, W - 5)), b0 = rnd(backB + 1, backB + 6);
+                for (let k = 0; k < 3; k++) {
+                    if (!put('box', '#7a5a3a', a0 + k * 2.1, b0, 1.9, 0.35, 0.9, 0)) continue;
+                    put('box', winter ? '#eef2f4' : season === 'autumn' ? '#6b4c34' : '#4a7a38', a0 + k * 2.1, b0, 1.7, 0.08, 0.7, 0.34);
+                }
+            }
+            // pergola med bord och stolar vid husets baksida
+            if (rng() < 0.4) {
+                const pa = rnd(0.5, Math.max(1, W - 4.5)), pw = 3.6, pd = 3.2, pb = D + 0.3;
+                const [cx0, cz0] = g(pa + pw / 2, pb + pd / 2);
+                if (okAt(cx0, cz0) && okAt(g(pa, pb)[0], g(pa, pb)[1]) && okAt(g(pa + pw, pb + pd)[0], g(pa + pw, pb + pd)[1])) {
+                    for (const [da, db] of [[0, 0], [pw, 0], [0, pd], [pw, pd]]) put('box', '#d8d2c4', pa + da, pb + db, 0.16, 2.5, 0.16);
+                    for (let k = 0; k < 6; k++) put('box', '#d8d2c4', pa + k * pw / 5, pb + pd / 2, 0.1, 0.12, pd + 0.4, 2.5);
+                    put('box', '#d8d2c4', pa + pw / 2, pb, pw + 0.4, 0.14, 0.12, 2.4); put('box', '#d8d2c4', pa + pw / 2, pb + pd, pw + 0.4, 0.14, 0.12, 2.4);
+                    if (summerish && season !== 'autumn') for (let k = 0; k < 5; k++) put('box', season === 'spring' ? '#9cc76a' : '#4f7a35', pa + (k + 0.5) * pw / 5, pb + pd / 2, 0.5, 0.2, pd + 0.2, 2.62);   // klängväxt
+                    put('box', '#8a6a48', pa + pw / 2, pb + pd / 2, 1.5, 0.06, 0.9, 0.72);
+                    put('box', '#8a6a48', pa + pw / 2, pb + pd / 2, 0.1, 0.7, 0.1, 0);
+                    for (const [da, db] of [[-1.0, 0], [1.0, 0], [0, -0.85], [0, 0.85]]) put('box', '#efe9df', pa + pw / 2 + da, pb + pd / 2 + db, 0.45, 0.06, 0.45, 0.44);
+                }
+            }
+            // parasoll och grill på en del tomter
+            if (rng() < 0.25) { const a = rnd(0, W), b = rnd(backB, backB + 3); if (put('cyl', '#7a7a7a', a, b, 0.05, 2.2, 0.05)) put('cone', ['#c7352b', '#f2f2ee', '#2f6fa8'][(rng() * 3) | 0], a, b, 2.6, 0.45, 2.6, 2.1); }
+            // lekplats: studsmatta, gunga eller sandlåda
+            const play = rng();
+            if (play < 0.2) { const a = rnd(0, W), b = rnd(backB + 2, backB + 8); if (put('cyl', '#2a2d32', a, b, 3.0, 0.5, 3.0, 0.4)) put('cyl', '#3f6fb0', a, b, 3.1, 0.12, 3.1, 0.85); }
+            else if (play < 0.34) {
+                const a = rnd(0, Math.max(1, W - 2.5)), b = rnd(backB + 2, backB + 7);
+                put('box', '#6b4f33', a, b, 0.14, 2.2, 0.14, 0, 0); put('box', '#6b4f33', a + 2.2, b, 0.14, 2.2, 0.14); put('box', '#6b4f33', a + 1.1, b, 2.4, 0.12, 0.12, 2.1);
+                put('box', '#c7352b', a + 0.6, b, 0.4, 0.05, 0.3, 0.7); put('box', '#2f6fa8', a + 1.6, b, 0.4, 0.05, 0.3, 0.7);
+            } else if (play < 0.48) { const a = rnd(0, W), b = rnd(backB + 1, backB + 6); put('box', '#8a6a48', a, b, 1.5, 0.3, 1.5, 0); put('box', winter ? '#eef2f4' : '#d9c58a', a, b, 1.3, 0.05, 1.3, 0.2); }
+            // tvättlina
+            if (rng() < 0.22) {
+                const a = rnd(0, Math.max(1, W - 4)), b = rnd(backB + 2, backB + 8);
+                if (put('box', '#6b4f33', a, b, 0.07, 2.0, 0.07) && put('box', '#6b4f33', a + 4, b, 0.07, 2.0, 0.07)) {
+                    put('box', '#8f8f8f', a + 2, b, 4, 0.02, 0.02, 1.9);
+                    if (!winter) for (let k = 0; k < 4; k++) put('box', ['#e8e4dc', '#3f6fb0', '#c7352b', '#f1c93b', '#7fae4a'][(rng() * 5) | 0], a + 0.7 + k * 0.85, b, 0.5, 0.7, 0.04, 1.2);
+                }
+            }
+            // vedtrave och kompost
+            if (rng() < 0.4) { const a = rnd(-3, W + 3), b = rnd(D * 0.3, D + 4); for (let r = 0; r < 3; r++) put('box', '#8a6038', a, b, 1.8, 0.28, 0.5, r * 0.3 + 0.0, 0), 0; put('box', winter ? '#eef2f4' : '#8a6038', a, b, 1.8, 0.04, 0.55, 0.9); }
+            if (rng() < 0.3) put('box', '#4a5a3a', rnd(0, W), rnd(backB + 5, backB + 9), 1.1, 0.9, 1.1, 0);
+            // sidoavgränsning: staket eller häck längs ena sidogränsen och bak
+            const sideStyle = rng(), sa = W + 1.6, sc2 = sideStyle < 0.5 ? '#efe9df' : sideStyle < 0.8 ? HEDGE : '#8a5a3a';
+            const hed = sc2 === HEDGE, hcol = hed && winter ? '#566347' : sc2;
+            for (let b = -front; b < D + 12; b += 1.3) { if (rng() < 0.05) continue; if (hed) put('box', hcol, sa, b, 0.7, 1.0, 1.3, 0, Math.PI / 2); else put('box', hcol, sa, b, 0.06, 0.95, 1.05, 0, Math.PI / 2); }
+            if (rng() < 0.6) for (let a = -1.6; a < sa; a += 1.3) { if (hed) put('box', hcol, a, D + 12, 1.3, 1.0, 0.7); else put('box', hcol, a, D + 12, 1.05, 0.95, 0.06); }
+            // rosbåge vid grinden
+            if (rng() < 0.15) { const ga = 0.25 * W; put('box', '#efe9df', ga - 0.9, -front, 0.1, 2.3, 0.1); put('box', '#efe9df', ga + 0.9, -front, 0.1, 2.3, 0.1); put('box', '#efe9df', ga, -front, 2.0, 0.1, 0.1, 2.3); if (summerish) put('sph', '#e8506a', ga, -front, 1.6, 0.35, 0.3, 2.3); }
         }
         const mats = {};
         for (const { kind, color, list } of items.values()) {
@@ -1094,7 +1206,7 @@
             if (map.benches) buildBenches(scene, map, grid, W.culls);
             if (map.trams) buildTrams(scene, map, W.culls);
             if (map.signals || map.crossings || map.signs) buildStreetDetails(scene, map, grid, W.culls);
-            if (map.photoHouses && map.photoHouses.length) buildYards(scene, map, grid, W.culls);
+            if (map.photoHouses && map.photoHouses.length) buildYards(scene, map, grid, W.culls, opts.season, opts.winter);
 
             progress('Murar upp ' + grid.buildings.length.toLocaleString('sv-SE') + ' hus…'); await U.nextFrame();
             const lmBoxes = MT.Landmarks.boxes(map);
